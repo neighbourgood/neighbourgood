@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
@@ -16,7 +16,7 @@
 	let error = $state('');
 	let loading = $state(false);
 
-	const code = $derived($page.params.code);
+	const code = $derived(page.params.code);
 
 	async function redeem() {
 		loading = true;

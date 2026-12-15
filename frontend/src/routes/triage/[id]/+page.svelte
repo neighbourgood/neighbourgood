@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { get } from 'svelte/store';
   import { t } from 'svelte-i18n';
@@ -35,10 +35,10 @@
   let updatingTicket = $state(false);
   let assigneeId = $state<number | null>(null);
 
-  const ticketId = $derived($page.params.id);
+  const ticketId = $derived(page.params.id);
   // ?community= is optional (dashboard links omit it): without it the ticket's
   // community is found by asking each of the user's communities for the ticket.
-  const communityParam = $derived($page.url.searchParams.get('community') ?? '');
+  const communityParam = $derived(page.url.searchParams.get('community') ?? '');
   let communityId = $state('');
 
   const currentUserMember = $derived(

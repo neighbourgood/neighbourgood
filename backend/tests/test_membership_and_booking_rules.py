@@ -197,7 +197,7 @@ def test_promote_member_error_paths(client, auth_headers, community_id):
 
     # Promotion shows up in the member list
     client.post(f"/communities/{community_id}/members/{member_id}/promote", headers=auth_headers)
-    roles = {m["user"]["id"]: m["role"] for m in client.get(f"/communities/{community_id}/members").json()}
+    roles = {m["user"]["id"]: m["role"] for m in client.get(f"/communities/{community_id}/members", headers=auth_headers).json()}
     assert roles[member_id] == "admin"
 
 

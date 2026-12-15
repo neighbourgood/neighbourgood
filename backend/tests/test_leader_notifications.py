@@ -37,7 +37,7 @@ def red(client, auth_headers):
     for name in ("leader", "member", "author"):
         heads[name] = _register(client, f"{name}@test.com", name.title())
         assert client.post(f"/communities/{cid}/join", headers=heads[name]).status_code in (200, 201)
-    members = client.get(f"/communities/{cid}/members").json()
+    members = client.get(f"/communities/{cid}/members", headers=auth_headers).json()
     for m in members:
         if m["user"]["display_name"] in ("Leader", "Author"):
             r = client.post(f"/communities/{cid}/leaders/{m['user']['id']}", headers=auth_headers)

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { get } from 'svelte/store';
 	import { api, apiUpload } from '$lib/api';
 	import { isLoggedIn, user, token } from '$lib/stores/auth';
@@ -67,7 +67,7 @@
 	);
 
 	onMount(async () => {
-		const id = $page.params.id;
+		const id = page.params.id;
 		try {
 			resource = await api<Resource>(`/resources/${id}`);
 			await loadBookings(Number(id));
@@ -910,9 +910,9 @@
 		display: flex;
 		align-items: flex-start;
 		gap: 0.75rem;
-		background: var(--color-success-bg, rgba(16, 185, 129, 0.08));
-		border-color: var(--color-success, #10b981);
-		color: var(--color-success, #065f46);
+		background: var(--color-success-bg);
+		border-color: var(--color-success);
+		color: var(--color-success);
 	}
 
 	.queued-notice svg {
@@ -936,7 +936,7 @@
 		background: none;
 		border: none;
 		font-size: 1.2rem;
-		color: var(--color-success, #10b981);
+		color: var(--color-success);
 		cursor: pointer;
 		padding: 0;
 		line-height: 1;

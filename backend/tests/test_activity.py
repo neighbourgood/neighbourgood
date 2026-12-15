@@ -21,9 +21,9 @@ def _create_community(client, headers, name="Test Community"):
 # ── Feed basics ────────────────────────────────────────────────────
 
 
-def test_empty_feed(client):
+def test_empty_feed(client, auth_headers):
     """Empty feed returns zero items."""
-    res = client.get("/activity")
+    res = client.get("/activity", headers=auth_headers)
     assert res.status_code == 200
     data = res.json()
     assert data["items"] == []
@@ -37,7 +37,7 @@ def test_resource_creates_activity(client, auth_headers, community_id):
         headers=auth_headers,
         json={"title": "Drill", "category": "tool", "community_id": community_id},
     )
-    res = client.get("/activity")
+    res = client.get("/activity", headers=auth_headers)
     data = res.json()
     assert data["total"] == 1
     assert data["items"][0]["event_type"] == "resource_shared"
@@ -51,7 +51,7 @@ def test_skill_offer_creates_activity(client, auth_headers, community_id):
         headers=auth_headers,
         json={"title": "Piano Lessons", "category": "music", "skill_type": "offer", "community_id": community_id},
     )
-    res = client.get("/activity")
+    res = client.get("/activity", headers=auth_headers)
     data = res.json()
     events = [e for e in data["items"] if e["event_type"] == "skill_offered"]
     assert len(events) == 1
@@ -65,7 +65,7 @@ def test_skill_request_creates_activity(client, auth_headers, community_id):
         headers=auth_headers,
         json={"title": "Need cooking help", "category": "cooking", "skill_type": "request", "community_id": community_id},
     )
-    res = client.get("/activity")
+    res = client.get("/activity", headers=auth_headers)
     data = res.json()
     events = [e for e in data["items"] if e["event_type"] == "skill_requested"]
     assert len(events) == 1
@@ -91,7 +91,7 @@ def test_booking_creates_activity(client, auth_headers, community_id):
         },
     )
 
-    res = client.get("/activity")
+    res = client.get("/activity", headers=auth_headers)
     events = [e for e in res.json()["items"] if e["event_type"] == "resource_borrowed"]
     assert len(events) == 1
     assert "Ladder" in events[0]["summary"]
@@ -116,7 +116,7 @@ def test_completed_booking_creates_activity(client, auth_headers, community_id):
     client.patch(f"/bookings/{booking_id}", headers=auth_headers, json={"status": "approved"})
     client.patch(f"/bookings/{booking_id}", headers=auth_headers, json={"status": "completed"})
 
-    res = client.get("/activity")
+    res = client.get("/activity", headers=auth_headers)
     events = [e for e in res.json()["items"] if e["event_type"] == "booking_completed"]
     assert len(events) == 1
 
@@ -128,7 +128,7 @@ def test_join_community_creates_activity(client, auth_headers):
 
     client.post(f"/communities/{community_id}/join", headers=joiner)
 
-    res = client.get("/activity?community_id=" + str(community_id))
+    res = client.get("/activity?community_id=" + str(community_id), headers=auth_headers)
     events = [e for e in res.json()["items"] if e["event_type"] == "member_joined"]
     assert len(events) == 1
     assert "Joiner" in events[0]["actor"]["display_name"]
@@ -151,10 +151,11 @@ def test_filter_by_community(client, auth_headers):
         json={"title": "Personal Saw", "category": "tool", "community_id": second_community_id},
     )
 
-    all_activity = client.get("/activity")
-    assert all_activity.json()["total"] >= 2
+    all_activity = client.get("/activity", headers=auth_headers)
+    assert all_activity.json()["total"] >= 1
+    assert "Personal Saw" not in all_activity.text
 
-    community_activity = client.get(f"/activity?community_id={community_id}")
+    community_activity = client.get(f"/activity?community_id={community_id}", headers=auth_headers)
     items = community_activity.json()["items"]
     assert all(
         e["community_id"] == community_id
@@ -185,3 +186,32 @@ def test_my_activity_requires_auth(client):
     """The /my endpoint requires authentication."""
     res = client.get("/activity/my")
     assert res.status_code == 403
+
+
+# ── Members-only visibility ───────────────────────────────────────
+
+
+def test_feed_requires_login(client):
+    assert client.get("/activity").status_code == 403
+
+
+def test_feed_for_non_member_community_is_forbidden(client, auth_headers):
+    community_id = _create_community(client, auth_headers)
+    outsider = _register(client, "outsider-feed@test.com", "Outsider")
+    assert client.get(f"/activity?community_id={community_id}", headers=outsider).status_code == 403
+    assert client.get(f"/activity?community_id={community_id}", headers=auth_headers).status_code == 200
+
+
+def test_unfiltered_feed_only_shows_own_communities(client, auth_headers):
+    mine = _create_community(client, auth_headers)
+    other_owner = _register(client, "other-owner-feed@test.com", "Other Owner")
+    theirs = _create_community(client, other_owner, name="Not Mine")
+    for headers, cid in ((auth_headers, mine), (other_owner, theirs)):
+        client.post(
+            "/resources", headers=headers,
+            json={"title": "Thing", "category": "tool", "community_id": cid},
+        )
+    items = client.get("/activity", headers=auth_headers).json()["items"]
+    assert items
+    assert {e["community_id"] for e in items} == {mine}
+    assert theirs not in {e["community_id"] for e in items}

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { t } from 'svelte-i18n';
 	import { api } from '$lib/api';
@@ -17,7 +17,7 @@
 	let rsvpError = $state('');
 	let rsvpBusy = $state(false);
 
-	const eventId = $derived(parseInt($page.params.id ?? '', 10));
+	const eventId = $derived(parseInt(page.params.id ?? '', 10));
 	const isFull = $derived(
 		!!event &&
 			!event.is_attending &&

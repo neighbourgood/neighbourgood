@@ -7,7 +7,7 @@
 
 import { derived, get } from 'svelte/store';
 import { locale } from 'svelte-i18n';
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import { RTL_LOCALES, resolveLocale, AVAILABLE_LOCALES } from '$lib/i18n';
 import { api } from '$lib/api';
 import { isLoggedIn } from '$lib/stores/auth';

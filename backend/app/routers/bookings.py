@@ -132,7 +132,7 @@ def update_booking_status(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Update booking status. Owners (lenders) can approve/reject/complete; borrowers can cancel."""
+    """Update booking status. Owners (lenders) can approve/reject/complete or cancel an approved booking; borrowers can cancel."""
     booking = actions.set_booking_status(
         db, current_user, booking_id=booking_id, new_status=body.status, defer=background_tasks.add_task
     )

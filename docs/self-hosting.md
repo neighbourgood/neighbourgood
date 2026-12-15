@@ -74,9 +74,11 @@ When the backend logs `Application startup complete`, the stack is ready:
 | Service | URL |
 |---------|-----|
 | Web app | http://localhost:3800 |
-| API | http://localhost:8300 |
-| Interactive API docs (Swagger) | http://localhost:8300/docs |
+| API (this server only) | http://localhost:8300 |
+| Interactive API docs (Swagger, this server only) | http://localhost:8300/docs |
 | API reference (ReDoc) | http://localhost:8300/redoc |
+
+The API port is published on `127.0.0.1` only, so the API and Swagger are reachable from the server itself but not from the internet (this keeps the per-IP rate limit from being bypassed with a forged `X-Forwarded-For`). To open Swagger from your own computer use an SSH tunnel, `ssh -L 8300:localhost:8300 user@your-server`, then browse to http://localhost:8300/docs; or route a path of your reverse proxy to it.
 
 Before you open it to your neighbours, also fill in the instance identity in `.env` (`NG_INSTANCE_NAME`, `NG_INSTANCE_REGION`, `NG_INSTANCE_URL`, `NG_ADMIN_NAME`, `NG_ADMIN_CONTACT`) and, for emails, the `NG_SMTP_*` settings. See [configuration.md](configuration.md).
 
@@ -148,7 +150,7 @@ After an update, open browser tabs show a "new version available" banner once; r
 
 In production you normally terminate TLS in nginx or Caddy and forward to the `frontend` container (port 3800). **You must tell the frontend which header carries the real client address.** Otherwise the frontend only sees the proxy's IP, forwards that to the backend, and every user shares one IP, so the per-IP rate limits (5 logins/min, 200 requests/min) and the per-(email, IP) login lockout trip for everyone at once.
 
-How the address flows: browser → proxy → `frontend` (`hooks.server.ts` calls `event.getClientAddress()` and sends it to the backend as `X-Forwarded-For`) → `backend` (trusts that header only when the connection comes from a private or loopback address, i.e. your Docker network). Set these on the **`frontend`** service:
+How the address flows: browser → proxy → `frontend` (`hooks.server.ts` calls `event.getClientAddress()` and sends it to the backend as `X-Forwarded-For`) → `backend` (trusts that header only when the connection comes from loopback or a peer listed in `NG_TRUSTED_PROXIES`, which by default includes the `frontend` container; add your proxy there if it talks to the backend directly). Set these on the **`frontend`** service:
 
 | Variable | Value | Meaning |
 |----------|-------|---------|
@@ -156,7 +158,7 @@ How the address flows: browser → proxy → `frontend` (`hooks.server.ts` calls
 | `ADDRESS_HEADER` | `X-Forwarded-For` | Read the client IP from this header |
 | `XFF_DEPTH` | `1` | Number of trusted proxies in front of the frontend. The client IP is taken that many entries from the **right** of the header, so a client cannot spoof it. Use `2` if a second proxy (e.g. a CDN) sits in front of your nginx/Caddy |
 
-When `ADDRESS_HEADER` is set, the proxy **must always send that header**, otherwise the frontend answers with a 500. Keep the `frontend` port reachable only from the proxy (bind it to `127.0.0.1:3800` or an internal Docker network), and do not publish the backend's port 8300 to the internet.
+When `ADDRESS_HEADER` is set, the proxy **must always send that header**, otherwise the frontend answers with a 500. Keep the `frontend` port reachable only from the proxy (bind it to `127.0.0.1:3800` or an internal Docker network), and do not publish the backend's port 8300 to the internet (Compose binds it to `127.0.0.1`).
 
 **nginx**
 

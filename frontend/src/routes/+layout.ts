@@ -11,7 +11,7 @@
 
 import { get } from 'svelte/store';
 import { waitLocale } from 'svelte-i18n';
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import { api } from '$lib/api';
 import { setupI18n, detectInitialLocale } from '$lib/i18n';
 import { token, user } from '$lib/stores/auth';

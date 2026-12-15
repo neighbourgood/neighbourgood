@@ -10,6 +10,7 @@ No external dependencies — uses only the stdlib threading.Lock + time module.
 """
 
 import ipaddress
+import socket
 import time
 from collections import defaultdict
 from threading import Lock
@@ -93,24 +94,62 @@ class RateLimitStore:
 _store = RateLimitStore()
 
 
+_PROXY_CACHE_SECONDS = 60
+_resolved: dict[str, tuple[float, set[str]]] = {}
+
+
+def _resolve_host(name: str) -> set[str]:
+    """Resolve a hostname to its IPs, cached briefly; failure yields an empty set."""
+    now = time.monotonic()
+    cached = _resolved.get(name)
+    if cached and now - cached[0] < _PROXY_CACHE_SECONDS:
+        return cached[1]
+    try:
+        ips = {info[4][0] for info in socket.getaddrinfo(name, None)}
+    except OSError:
+        ips = set()
+    _resolved[name] = (now, ips)
+    return ips
+
+
+def _is_trusted_proxy(host: str) -> bool:
+    from app.config import settings
+
+    try:
+        addr = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    if addr.is_loopback:
+        return True
+    for entry in settings.trusted_proxies:
+        entry = entry.strip()
+        if not entry:
+            continue
+        try:
+            if addr in ipaddress.ip_network(entry, strict=False):
+                return True
+            continue
+        except ValueError:
+            pass
+        if host in _resolve_host(entry):
+            return True
+    return False
+
+
 def _client_ip(request: Request) -> str:
-    """Return the real client IP, trusting X-Forwarded-For only from private/loopback proxies."""
+    """Return the real client IP; X-Forwarded-For counts only from a trusted peer.
+
+    Trusted peers are loopback and the entries of ``NG_TRUSTED_PROXIES``.
+    """
     connecting_host = request.client.host if request.client else None
 
-    if connecting_host:
-        try:
-            addr = ipaddress.ip_address(connecting_host)
-            trusted_proxy = addr.is_loopback or addr.is_private
-        except ValueError:
-            trusted_proxy = False
-
-        if trusted_proxy:
-            forwarded_for = request.headers.get("x-forwarded-for", "")
-            if forwarded_for:
-                # Take the leftmost (original client) IP
-                real_ip = forwarded_for.split(",")[0].strip()
-                if real_ip:
-                    return real_ip
+    if connecting_host and _is_trusted_proxy(connecting_host):
+        forwarded_for = request.headers.get("x-forwarded-for", "")
+        if forwarded_for:
+            # Take the leftmost (original client) IP
+            real_ip = forwarded_for.split(",")[0].strip()
+            if real_ip:
+                return real_ip
 
     return connecting_host or "unknown"
 

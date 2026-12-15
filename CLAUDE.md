@@ -20,14 +20,14 @@ Token efficiency matters. Use the right model for the right task:
 
 ## Project Overview
 
-**NeighbourGood v2.12.0** — a self-hostable, federation-ready community resource-sharing platform with a **dual-state architecture**:
+**NeighbourGood v2.13.0** — a self-hostable, federation-ready community resource-sharing platform with a **dual-state architecture**:
 
 - **Blue Sky Mode** (normal operation): resource library, skill exchange, calendar bookings, community events, reputation/trust scores, community feed, direct messaging
 - **Red Sky Mode** (crisis operation): per-community crisis toggle or 60%-threshold community vote, emergency ticketing (request / offer / ping), neighbourhood leader roles, cross-instance Red Sky alerts
 
 Each instance exposes `/instance/info` so instances can discover and federate with each other.
 
-Current test count: **868 tests** across 48 test files (plus 15 frontend `node:test` tests via `npm test`) (all backend, pytest + in-memory SQLite).
+Current test count: **893 tests** across 50 test files (plus 19 frontend `node:test` tests via `npm test`) (all backend, pytest + in-memory SQLite).
 
 ---
 
@@ -35,14 +35,14 @@ Current test count: **868 tests** across 48 test files (plus 15 frontend `node:t
 
 | Layer | Technology | Notes |
 |-------|-----------|-------|
-| Backend | Python 3.12 + FastAPI 0.115 | Async-capable, served by Uvicorn |
+| Backend | Python 3.12 + FastAPI 0.168 (Starlette 1.x) | Async-capable, served by Uvicorn |
 | ORM | SQLAlchemy 2.0 | `Mapped[type]` + `mapped_column()` style only |
 | Validation | Pydantic v2 + pydantic-settings | All schemas; `pydantic[email]` for `EmailStr` |
 | Database | PostgreSQL 16 (prod) / SQLite (dev + tests) | Switched via `NG_DATABASE_URL` |
 | Migrations | Alembic 1.14 | `render_as_batch=True` for SQLite compat |
 | Auth | Custom HS256 JWT (stdlib) + bcrypt via passlib | No third-party JWT library on purpose |
-| Frontend | SvelteKit 2 + Svelte 5 + TypeScript | Node adapter in Docker; static adapter option |
-| Build tool | Vite 6 | Dev proxy rewrites `/api` → backend |
+| Frontend | SvelteKit 3 + Svelte 5 + TypeScript 6 | Node adapter in Docker; static adapter option |
+| Build tool | Vite 8 | Dev proxy rewrites `/api` → backend; SvelteKit config (adapter, CSRF, `$lib` alias) lives in `vite.config.ts`, there is no `svelte.config.js` |
 | i18n | svelte-i18n | 12 languages + RTL (ar, fa); `npm run check:i18n` enforces key parity |
 | Deployment | Docker Compose | 3 services: `db` (pg), `backend`, `frontend`; backend/frontend pulled from `ghcr.io/neighbourgood/neighbourgood-{backend,frontend}` (published on `v*.*.*` tags by `.github/workflows/docker-publish.yml`) |
 
@@ -215,6 +215,7 @@ All prefixed `NG_`. The app reads from `.env` via pydantic-settings.
 | `NG_TELEGRAM_WEBHOOK_SECRET` | No | derived | Webhook secret; derived from `NG_SECRET_KEY` + bot token when unset (always enforced) |
 | `NG_ADMIN_EMAILS` | No | `[]` | JSON array; matching accounts are promoted to platform admin on their next request |
 | `NG_MESH_MAX_MESSAGE_AGE_HOURS` | No | `72` | Mesh messages older than this are refused on sync |
+| `NG_TRUSTED_PROXIES` | No | `["frontend"]` | JSON array of IPs/CIDRs/hostnames; `X-Forwarded-For` is honoured only from loopback or these peers (rate limit + lockout) |
 | `NG_WEBHOOK_ALLOW_PRIVATE` | No | `false` | Allow outbound webhooks to private/LAN addresses (SSRF guard off) |
 | `NG_MAX_REQUEST_BODY_BYTES` | No | `1048576` | JSON request body limit (413 above); multipart uploads use the image limit |
 | `NG_IMAGE_TAG` | No | `latest` | Docker Compose only: published image release to run (e.g. `2.10.0`) |
@@ -514,6 +515,7 @@ Test files live in `backend/tests/`: one `test_<domain>.py` per router, plus cro
 
 | Version | Date | Highlights |
 |---------|------|-----------|
+| 2.13.0 | 2026-12-15 | Review follow-ups: leaders and admins notified personally (email, Telegram, WhatsApp) about pings and high/critical tickets; activity feed and member list for members only; backend port bound to 127.0.0.1 and `X-Forwarded-For` trusted only from loopback or `NG_TRUSTED_PROXIES`; owners can cancel approved bookings; Red Sky success colour neutral instead of green; API cache cleared on logout; FastAPI 0.168 / Starlette 1.x, cryptography 51, SvelteKit 3, Vite 8, TypeScript 6 with `pip-audit` and `npm audit` at 0 findings (893 tests) |
 | 2.12.0 | 2026-12-15 | Five-area review (code, design, quality, sharing, emergency): public federation snapshot and booking calendar no longer leak personal listings or borrower details, event attendee names for members only, Telegram webhook off the event loop with escaped replies, bounded JSON buffering; mesh-synced tickets and votes now notify, open tickets always sort first, emergency page opens offline and never drops a queued request; nav no longer overflows at 769–1440 px, lists load 100 items, CI workflow for tests and checks, svelte-check at 0 errors, suite ~1 min (868 tests) |
 | 2.11.1 | 2026-11-25 | `alembic upgrade head` works on an empty SQLite/PostgreSQL database: revisions that relied on the startup `create_all()` now check with `sa.inspect()` and create missing tables where first needed (`emergency_tickets`, `mesh_synced_messages`), named FK for SQLite batch, new head `d4e5f6a7b8c9` creates `mesh_checkins` and the federation sync tables, `tests/test_migrations.py` (754 tests) |
 | 2.11.0 | 2026-11-25 | WhatsApp bot via self-hosted WAHA bridge (separate opt-in installer step, `whatsapp` Compose profile): commands in 12 languages in groups and private chats, WhatsApp-only light accounts with claim link, daily/weekly group digest + immediate Red Sky/urgent posts, paced sending; write rules moved into `services/actions.py` (752 tests) |

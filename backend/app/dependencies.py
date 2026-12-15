@@ -9,8 +9,19 @@ from app.database import get_db
 from app.models.user import User
 from app.services.auth import decode_access_token_claims
 
-security = HTTPBearer()
-security_optional = HTTPBearer(auto_error=False)
+class _Bearer(HTTPBearer):
+    """HTTPBearer that keeps answering 403 when no credentials are sent.
+
+    Newer FastAPI answers 401 in that case; the API, the frontend and the
+    docs rely on 403 (missing) vs 401 (invalid or expired token).
+    """
+
+    def make_not_authenticated_error(self) -> HTTPException:
+        return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authenticated")
+
+
+security = _Bearer()
+security_optional = _Bearer(auto_error=False)
 
 
 def get_current_user(
