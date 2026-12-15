@@ -100,12 +100,26 @@ export const queueCount = derived(offlineQueue, (q) => q.length);
 
 // ── Actions ───────────────────────────────────────────────────────────────────
 
+/**
+ * A random UUID v4. `crypto.randomUUID` only exists in secure contexts, so a
+ * self-hosted instance reached over plain http (a LAN box during an outage)
+ * would otherwise fail to create or queue anything that needs an ID.
+ */
+export function newClientId(): string {
+	if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+	const b = crypto.getRandomValues(new Uint8Array(16));
+	b[6] = (b[6] & 0x0f) | 0x40;
+	b[8] = (b[8] & 0x3f) | 0x80;
+	const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+	return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 /** Add a request to the offline queue. Returns the generated id. */
 export function enqueueRequest(
 	req: Omit<QueuedRequest, 'id' | 'createdAt'>,
 	options?: { meshSent?: boolean }
 ): string {
-	const id = crypto.randomUUID();
+	const id = newClientId();
 	offlineQueue.update((q) => [
 		...q,
 		{ ...req, id, createdAt: new Date().toISOString(), meshSent: options?.meshSent ?? false }
@@ -159,9 +173,10 @@ export async function reconcileWithServiceWorker(): Promise<void> {
 	if (!Array.isArray(outcomes) || outcomes.length === 0) return;
 	const handled = new Set(outcomes.map((o) => o.id));
 	offlineQueue.update((q) => q.filter((r) => !handled.has(r.id)));
+	// Every request the worker gave up on is shown, never dropped silently
 	reportFailures(
 		outcomes
-			.filter((o) => !o.ok && o.status >= 400 && o.status < 500)
+			.filter((o) => !o.ok)
 			.map((o) => ({ id: o.id, label: o.label, status: o.status, detail: o.detail ?? '' }))
 	);
 }
@@ -172,8 +187,10 @@ let flushing: Promise<{ succeeded: number; failed: number; dropped: number }> | 
  * Attempt to replay all queued requests against the live API.
  * Successfully sent requests are removed from the queue.
  * Classifies failures: 401 retries with fresh token, other 4xx are dropped
- * and reported in `replayFailures`, 5xx/network errors retry up to
- * MAX_RETRIES times before being dropped. Concurrent calls share one run.
+ * and reported in `replayFailures`, 5xx errors retry up to MAX_RETRIES times
+ * before being dropped (and reported). Network errors never drop a request:
+ * the server has not refused it, and a lost emergency request is worse than
+ * one that waits. Concurrent calls share one run.
  */
 export function flushQueue(): Promise<{ succeeded: number; failed: number; dropped: number }> {
 	flushing ??= runFlush().finally(() => {
@@ -228,21 +245,15 @@ async function runFlush(): Promise<{ succeeded: number; failed: number; dropped:
 				if (retries >= MAX_RETRIES) {
 					dropped++;
 					done.add(req.id);
+					failures.push({ id: req.id, label: req.label, status: res.status, detail: await errorDetail(res) });
 				} else {
 					retry.set(req.id, { ...req, retryCount: retries });
 					failed++;
 				}
 			}
 		} catch {
-			// Network error — retry with a limit
-			const retries = (req.retryCount ?? 0) + 1;
-			if (retries >= MAX_RETRIES) {
-				dropped++;
-				done.add(req.id);
-			} else {
-				retry.set(req.id, { ...req, retryCount: retries });
-				failed++;
-			}
+			// Network error — the request never got an answer: keep it for the next try
+			failed++;
 		}
 	}
 

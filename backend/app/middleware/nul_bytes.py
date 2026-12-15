@@ -9,6 +9,11 @@ schema, this pure-ASGI middleware checks the request once, centrally:
 
 Multipart uploads are not inspected (binary payloads legitimately contain NUL).
 Malformed JSON is passed through untouched so FastAPI reports its usual error.
+
+This middleware sits outside ``BodySizeLimitMiddleware`` and has to hold the
+whole JSON body in memory to inspect it, so it enforces the same limit itself
+while reading: a body sent without ``Content-Length`` (chunked) would
+otherwise be buffered without bound before the size limit ever saw it.
 """
 
 import json
@@ -16,6 +21,8 @@ from urllib.parse import unquote_to_bytes
 
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from app.config import settings
 
 _DETAIL = "NUL (\\x00) characters are not allowed"
 
@@ -71,13 +78,23 @@ class NulByteMiddleware:
             return
 
         # Buffer the body, inspect it, then replay it to the application.
+        limit = settings.max_request_body_bytes
         chunks: list[bytes] = []
+        buffered = 0
         more_body = True
         while more_body:
             message = await receive()
             if message["type"] == "http.disconnect":
                 return
-            chunks.append(message.get("body", b""))
+            chunk = message.get("body", b"")
+            buffered += len(chunk)
+            if buffered > limit:
+                await JSONResponse(
+                    status_code=413,
+                    content={"detail": f"Request body too large (limit {limit} bytes)"},
+                )(scope, receive, send)
+                return
+            chunks.append(chunk)
             more_body = message.get("more_body", False)
         body = b"".join(chunks)
 

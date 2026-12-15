@@ -54,8 +54,8 @@ export interface Booking {
 	id: number;
 	resource_id: number;
 	resource_title: string | null;
-	borrower_id: number;
-	borrower: UserInfo;
+	borrower_id: number | null;
+	borrower: UserInfo | null;
 	start_date: string;
 	end_date: string;
 	message: string | null;
@@ -81,7 +81,7 @@ export interface CommunityOut {
 	is_active: boolean;
 	merged_into_id: number | null;
 	created_by?: UserInfo;
-	created_at?: string;
+	created_at: string;
 }
 
 export interface CommunityMember {

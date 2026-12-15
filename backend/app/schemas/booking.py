@@ -32,8 +32,9 @@ class BookingOut(BaseModel):
     id: int
     resource_id: int
     resource_title: str | None = None
-    borrower_id: int
-    borrower: UserPublic
+    # Both None on the public resource calendar for anyone but the owner and the borrower
+    borrower_id: int | None
+    borrower: UserPublic | None
     start_date: datetime.date
     end_date: datetime.date
     message: str | None

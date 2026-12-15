@@ -104,8 +104,11 @@
 
 		// Messages received over the mesh in a previous session stay queued until synced
 		restoreMeshMessages();
-		// Drop queued requests the service worker already replayed while no tab was open
-		reconcileWithServiceWorker();
+		// Drop queued requests the service worker already replayed while no tab was
+		// open, and send what is left from an earlier session (requests queued
+		// offline must not wait for the next offline→online switch)
+		if (navigator.onLine && $queueCount > 0) flushNow();
+		else reconcileWithServiceWorker();
 
 		// ── Service worker registration ───────────────────────────────────────
 		if ('serviceWorker' in navigator) {
@@ -263,7 +266,15 @@
 			if (document.visibilityState === 'visible') refreshCrisisAwareness();
 		};
 		document.addEventListener('visibilitychange', onVisible);
-		const crisisTimer = setInterval(() => refreshCrisisAwareness(), 60_000);
+		const crisisTimer = setInterval(() => {
+			refreshCrisisAwareness();
+			// Retry queued requests and mesh messages: the browser can report a
+			// connection the requests could not get through ("online" never fires again)
+			if (navigator.onLine) {
+				if ($queueCount > 0) flushNow();
+				syncMeshNow();
+			}
+		}, 60_000);
 
 		return () => {
 			unsub();
@@ -296,6 +307,14 @@
 		{/if}
 	{/if}
 </svelte:head>
+
+<svelte:window
+	onkeydown={(e) => {
+		if (e.key !== 'Escape') return;
+		if (langMenuOpen) closeLangMenu();
+		else if (mobileMenuOpen) closeMobileMenu();
+	}}
+/>
 
 <a href="#main" class="skip-link">{$t('nav.skip_to_content')}</a>
 
@@ -368,12 +387,13 @@
 				class="theme-toggle"
 				onclick={toggleTheme}
 				aria-label={$t('nav.toggle_dark_mode')}
+				aria-pressed={$theme === 'dark'}
 				title={$theme === 'light' ? $t('nav.switch_to_dark') : $t('nav.switch_to_light')}
 			>
 				{#if $theme === 'light'}
-					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
 				{:else}
-					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
 				{/if}
 			</button>
 
@@ -383,9 +403,10 @@
 					class:active={$bandwidth === 'low'}
 					onclick={toggleBandwidth}
 					aria-label={$t('nav.toggle_low_bandwidth')}
+					aria-pressed={$bandwidth === 'low'}
 					title={$bandwidth === 'normal' ? $t('nav.enable_low_bandwidth') : $t('nav.disable_low_bandwidth')}
 				>
-					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 						<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
 					</svg>
 				</button>
@@ -399,13 +420,14 @@
 					aria-label={$t('nav.select_language')}
 					title={$t('nav.select_language')}
 					aria-expanded={langMenuOpen}
+					aria-haspopup="menu"
 				>
-					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 						<circle cx="12" cy="12" r="10"/>
 						<line x1="2" y1="12" x2="22" y2="12"/>
 						<path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
 					</svg>
-					<span class="lang-code">{$currentLocale.toUpperCase()}</span>
+					<span class="lang-code" aria-hidden="true">{$currentLocale.toUpperCase()}</span>
 				</button>
 				{#if langMenuOpen}
 					<div class="lang-menu" role="menu">
@@ -414,7 +436,9 @@
 								class="lang-option"
 								class:active={$currentLocale === lang.code}
 								onclick={() => selectLanguage(lang.code)}
-								role="menuitem"
+								role="menuitemradio"
+								aria-checked={$currentLocale === lang.code}
+								lang={lang.code}
 								dir={lang.rtl ? 'rtl' : 'ltr'}
 							>
 								{lang.name}
@@ -426,7 +450,7 @@
 
 			{#if installPrompt}
 				<button class="nav-install-btn" onclick={installApp} title={$t('nav.install_app')}>
-					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v13M8 11l4 4 4-4"/><path d="M3 17v2a2 2 0 002 2h14a2 2 0 002-2v-2"/></svg>
+					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v13M8 11l4 4 4-4"/><path d="M3 17v2a2 2 0 002 2h14a2 2 0 002-2v-2"/></svg>
 					{$t('nav.install')}
 				</button>
 			{/if}
@@ -507,7 +531,7 @@
 {#if $isLoggedIn && isRed && crisisBannerDismissedKey !== ($crisisContext.key || 'red')}
 	<div class="crisis-banner">
 		<span class="crisis-banner-dot"></span>
-		<span>{$crisisContext.instanceRed ? $t('banner.crisis_instance') : $t('banner.crisis_active')}</span>
+		<span class="crisis-banner-text">{$crisisContext.instanceRed ? $t('banner.crisis_instance') : $t('banner.crisis_active')}</span>
 		<a href="/triage" class="crisis-banner-link">{$t('banner.go_to_emergency')}</a>
 		<button class="crisis-banner-dismiss" onclick={dismissCrisisBanner} aria-label={$t('banner.dismiss')}>&times;</button>
 	</div>
@@ -563,7 +587,7 @@
 				<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
 				{#if unreadCount > 0}<span class="bn-badge" aria-hidden="true">{unreadCount > 9 ? '9+' : unreadCount}</span>{/if}
 			</span>
-			<span>{$t('nav.messages')}</span>
+			<span>{$t('nav.messages')}{#if unreadCount > 0}<span class="sr-only"> ({unreadCount})</span>{/if}</span>
 		</a>
 		{#if isRed}
 			<a href="/explore" class="bn-item" class:active={$page.url.pathname === '/explore'} aria-current={$page.url.pathname === '/explore' ? 'page' : undefined}>
@@ -594,7 +618,7 @@
 		align-items: center;
 		justify-content: space-between;
 		padding: 0.75rem 1.5rem;
-		max-width: 1240px;
+		max-width: 1400px;
 		gap: 1rem;
 		margin: 0 auto;
 	}
@@ -894,16 +918,44 @@
 		min-width: 0;
 	}
 
-	@media (max-width: 1040px) and (min-width: 769px) {
+	/* Icon buttons and links keep their size; the nav gives way elsewhere */
+	.nav-link,
+	.nav-btn {
+		white-space: nowrap;
+	}
+
+	.theme-toggle,
+	.nav-btn {
+		flex-shrink: 0;
+	}
+
+	/* Between the tab-bar breakpoint and wide screens the full link row only
+	   fits in English; longer languages (de, el) and the Red Sky nav need the
+	   room, so the name and language code give way first. */
+	@media (max-width: 1440px) and (min-width: 1101px) {
 		.nav-inner {
 			padding-inline: 1rem;
+			gap: 0.75rem;
 		}
 
 		.nav-link {
-			padding-inline: 0.5rem;
+			padding-inline: 0.4rem;
 		}
 
-		.nav-user {
+		.nav-user,
+		.lang-code {
+			display: none;
+		}
+
+		.lang-toggle {
+			min-width: 36px;
+		}
+	}
+
+	/* Red Sky adds a pill and two more links; the red top rule and the crisis
+	   banner below still mark the mode while the pill is hidden. */
+	@media (max-width: 1279px) and (min-width: 1101px) {
+		.crisis-pill {
 			display: none;
 		}
 	}
@@ -922,7 +974,7 @@
 
 	/* ── Responsive: mobile layout ───────────────────────────── */
 
-	@media (max-width: 768px) {
+	@media (max-width: 1100px) {
 		.hamburger {
 			display: flex;
 		}
@@ -1211,7 +1263,11 @@
 		.page-content {
 			padding: 2rem 1rem;
 		}
+	}
 
+	/* The bottom tab bar replaces the top links up to 1100px (see the nav
+	   breakpoint above), so reserve room for it in that whole range. */
+	@media (max-width: 1100px) {
 		.page-content.has-tabs {
 			padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 1.5rem);
 		}
@@ -1351,7 +1407,7 @@
 		font-weight: 600;
 	}
 
-	@media (max-width: 768px) {
+	@media (max-width: 1100px) {
 		.lang-selector {
 			margin: 0.25rem 1.5rem;
 			align-self: flex-start;
@@ -1384,6 +1440,21 @@
 		font-size: 0.88rem;
 		color: var(--color-error);
 		max-width: 100%;
+		flex-wrap: wrap;
+	}
+
+	/* On phones the message keeps a full line; the link and close button wrap
+	   below it instead of squeezing the text into a narrow column. */
+	.crisis-banner-text {
+		flex: 1 1 14rem;
+		min-width: 0;
+	}
+
+	@media (max-width: 560px) {
+		.crisis-banner {
+			padding-inline: 1rem;
+			row-gap: 0;
+		}
 	}
 
 	.crisis-banner-dot {

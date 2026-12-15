@@ -7,7 +7,7 @@ from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, get_current_user_optional
 from app.models.booking import Booking
 from app.models.resource import Resource
 from app.models.user import User
@@ -22,16 +22,17 @@ from app.schemas.booking import (
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
 
-def _booking_to_out(b: Booking) -> BookingOut:
+def _booking_to_out(b: Booking, *, redact: bool = False) -> BookingOut:
+    """``redact`` hides who borrows and their note to the owner (public calendar view)."""
     return BookingOut(
         id=b.id,
         resource_id=b.resource_id,
         resource_title=b.resource.title if b.resource else None,
-        borrower_id=b.borrower_id,
-        borrower=b.borrower,
+        borrower_id=None if redact else b.borrower_id,
+        borrower=None if redact else b.borrower,
         start_date=b.start_date,
         end_date=b.end_date,
-        message=b.message,
+        message=None if redact else b.message,
         status=b.status,
         created_at=b.created_at,
         updated_at=b.updated_at,
@@ -144,8 +145,13 @@ def get_resource_calendar(
     month: int = Query(..., ge=1, le=12),
     year: int = Query(..., ge=2020, le=2100),
     db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_current_user_optional),
 ):
-    """Get all active bookings for a resource in a given month (for calendar display)."""
+    """Get all active bookings for a resource in a given month (for calendar display).
+
+    Anyone can see which dates are taken; only the owner and the borrower see
+    who borrows and the borrower's message.
+    """
     resource = db.query(Resource).filter(Resource.id == resource_id).first()
     if not resource:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resource not found")
@@ -168,4 +174,8 @@ def get_resource_calendar(
         .order_by(Booking.start_date)
         .all()
     )
-    return [_booking_to_out(b) for b in bookings]
+    viewer_id = current_user.id if current_user else None
+    return [
+        _booking_to_out(b, redact=viewer_id not in (resource.owner_id, b.borrower_id))
+        for b in bookings
+    ]

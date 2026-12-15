@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { isLoggedIn, user } from '$lib/stores/auth';
+	import { isLoggedIn, user, token } from '$lib/stores/auth';
 	import { api } from '$lib/api';
-	import { isOnline } from '$lib/stores/offline';
+	import { isOnline, queueCount, enqueueRequest, newClientId } from '$lib/stores/offline';
 	import { get } from 'svelte/store';
 	import {
 		meshStatus,
@@ -61,6 +61,16 @@
 	let newTicketType = $state('request');
 	let newTicketUrgency = $state('medium');
 	let creatingTicket = $state(false);
+	// Shown after a ticket was saved on this device instead of sent
+	let ticketQueued = $state(false);
+
+	// Once the queue has been sent, show the replayed ticket in the list
+	$effect(() => {
+		if (ticketQueued && $queueCount === 0) {
+			ticketQueued = false;
+			loadTickets();
+		}
+	});
 	let selectedCommunityMode = $state('blue');
 
 	let meshConnecting = $state(false);
@@ -96,7 +106,7 @@
 		error = '';
 		// One ID for both copies: the mesh broadcast (synced by whoever relays it)
 		// and the queued REST create resolve to the same ticket on the server
-		const clientId = crypto.randomUUID();
+		const clientId = newClientId();
 		try {
 			await broadcastEmergencyTicket(
 				selectedCommunityId,
@@ -110,17 +120,12 @@
 				}
 			);
 			// Also send (or queue, while offline) the REST create
-			await api(`/communities/${selectedCommunityId}/tickets`, {
-				method: 'POST',
-				auth: true,
-				body: {
-					ticket_type: newTicketType,
-					title: newTicketTitle,
-					description: newTicketDesc,
-					urgency: newTicketUrgency,
-					client_id: clientId
-				},
-				offline: { label: $t('crisis.offline_ticket', { values: { title: newTicketTitle } }) }
+			await sendOrQueueTicket({
+				ticket_type: newTicketType,
+				title: newTicketTitle,
+				description: newTicketDesc,
+				urgency: newTicketUrgency,
+				client_id: clientId
 			});
 			showNewTicketForm = false;
 			newTicketTitle = '';
@@ -131,6 +136,33 @@
 			error = e instanceof Error ? e.message : $t('mesh.broadcast_failed');
 		} finally {
 			creatingTicket = false;
+		}
+	}
+
+	/**
+	 * Create a ticket, or queue it for replay when it cannot reach the server.
+	 * api() only queues when the browser says it is offline; a connection that
+	 * is up but goes nowhere (common in a disaster) makes fetch throw a
+	 * TypeError instead, and the request must not be lost then either.
+	 * Returns false when the ticket was queued rather than sent.
+	 */
+	async function sendOrQueueTicket(body: Record<string, unknown>): Promise<boolean> {
+		const path = `/communities/${selectedCommunityId}/tickets`;
+		const label = $t('crisis.offline_ticket', { values: { title: String(body.title) } });
+		ticketQueued = false;
+		if (!get(isOnline)) {
+			enqueueRequest({ method: 'POST', path, body, authToken: get(token), label });
+			ticketQueued = true;
+			return false;
+		}
+		try {
+			await api(path, { method: 'POST', auth: true, body });
+			return true;
+		} catch (e) {
+			if (!(e instanceof TypeError)) throw e;
+			enqueueRequest({ method: 'POST', path, body, authToken: get(token), label });
+			ticketQueued = true;
+			return false;
 		}
 	}
 
@@ -266,24 +298,20 @@
 		creatingTicket = true;
 		error = '';
 		try {
-			await api(`/communities/${selectedCommunityId}/tickets`, {
-				method: 'POST', auth: true,
-				body: {
-					ticket_type: newTicketType,
-					title: newTicketTitle,
-					description: newTicketDesc,
-					urgency: newTicketUrgency,
-					// Replays of a queued create return the same ticket
-					client_id: crypto.randomUUID()
-				},
-				offline: { label: $t('crisis.offline_ticket', { values: { title: newTicketTitle } }) }
+			const sent = await sendOrQueueTicket({
+				ticket_type: newTicketType,
+				title: newTicketTitle,
+				description: newTicketDesc,
+				urgency: newTicketUrgency,
+				// Replays of a queued create return the same ticket
+				client_id: newClientId()
 			});
 			showNewTicketForm = false;
 			newTicketTitle = '';
 			newTicketDesc = '';
 			newTicketType = 'request';
 			newTicketUrgency = 'medium';
-			if (get(isOnline)) {
+			if (sent && get(isOnline)) {
 				await loadTickets();
 			}
 		} catch (e) {
@@ -372,6 +400,9 @@
 			<div class="skeleton skeleton-card" style="height: 6rem"></div>
 			<div class="skeleton skeleton-card" style="height: 6rem"></div>
 		</div>
+	{:else if communities.length === 0 && error}
+		<!-- Loading failed (e.g. offline with nothing cached): not "no community" -->
+		<div class="alert alert-error" role="alert">{error}</div>
 	{:else if communities.length === 0}
 		<div class="empty-state">
 			<span class="empty-icon"><Icon name="users" size={26} /></span>
@@ -434,6 +465,10 @@
 					<p class="mesh-error">{meshError}</p>
 				{/if}
 			</div>
+		{/if}
+
+		{#if ticketQueued && !showNewTicketForm}
+			<p class="alert alert-info" role="status">{$t('offline.queued_confirmation')}</p>
 		{/if}
 
 		{#if showNewTicketForm}

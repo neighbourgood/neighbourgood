@@ -71,6 +71,8 @@
 			if (filterCategory) params.set('category', filterCategory);
 			if (filterType) params.set('skill_type', filterType);
 			if (searchQuery.trim()) params.set('q', searchQuery.trim());
+			// No paging on this page yet: ask for the API maximum instead of its default 20
+			params.set('limit', '100');
 			const res = await api<{ items: Skill[]; total: number }>(
 				`/skills?${params.toString()}`
 			);

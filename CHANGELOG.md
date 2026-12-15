@@ -4,6 +4,45 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.12.0] - 2026-12-15
+
+A review of five areas (code, design, quality, sharing, emergency), with the clear fixes applied.
+
+### Security
+
+- **Federation snapshot no longer exposes personal listings.** The public `/federation/sync/snapshot` returned resources and skills that belong to no community, which the app itself hides from everyone
+- **Booking calendar hides borrower details.** `GET /bookings/resource/{id}/calendar` needs no login and returned each borrower's profile and private note. Only the owner and that borrower see them now; everyone else sees the dates
+- **Event attendee names are for community members only.** Guests and non-members still see the count
+- Messages can only reference a booking between sender and recipient (403), and an unknown booking or skill id is a 404 instead of a 500 on PostgreSQL
+- A malformed bearer token returns 401 instead of 500, and a chunked JSON body without `Content-Length` is cut off at `NG_MAX_REQUEST_BODY_BYTES` (413) instead of being buffered without limit
+- Federation pull re-checks the peer URL (SSRF guard, no redirects) on every sync and skips malformed items instead of failing the sync for all instances
+- Telegram replies escape names and titles; `cryptography` 46.0.7, `python-multipart` 0.0.31, vite 6.4.6
+
+### Fixed
+
+- **Emergency requests arriving over the mesh now notify.** A ping or request synced from Bluetooth created a ticket without webhooks, Telegram or the WhatsApp group post; a mesh vote that switched a community to Red Sky announced nothing
+- **Open tickets always sort before resolved ones**, so they can no longer fall off the emergency page once a community has more than 100 tickets
+- **Merging communities moves emergency tickets** to the target community; they were stranded on the deactivated one and could not be opened
+- **The emergency page opens offline** (cached by the service worker, linked from the offline page), and a request sent over a connection that looks up but goes nowhere is queued instead of lost. Queued requests are no longer dropped after network failures, are replayed at startup and every minute (Safari and Firefox have no Background Sync), and creating a ticket works on plain-http LAN instances
+- Incremental federation sync reports items that became unavailable; removing an instance deletes its synced listings on SQLite too
+- The Telegram webhook no longer blocks the server while it talks to the database, the Bot API or the LLM, and unexpected updates return 200 instead of 500
+- Telegram and WhatsApp bots find a member's community after a merge
+- RSVPs to events that are already over are refused (409), also from WhatsApp
+- Resources, skills and bookings pages load 100 entries instead of silently stopping at 20; the bookings page ignores double clicks, shows load errors and gets "already reviewed" right
+- **Top navigation no longer overflows** between 769 and 1440 px in German, Greek, Arabic and every Red Sky nav: the tab bar and menu button apply up to 1100 px, the bar is more compact up to 1440 px
+- "Share something" is visible on phones again; the explore map frames the existing communities for guests; the sign-up button on Explore is a real button
+- Fraunces headings survive in Arabic and Farsi; Escape closes menus; toggles, language options and the unread-messages badge are announced to screen readers; hover lifts and a decorative stripe removed
+
+### Added
+
+- **CI workflow** (`.github/workflows/ci.yml`): backend tests, i18n key check, svelte-check, frontend tests and build on every pull request; `pip-audit` and `npm audit` run without blocking
+- `tests/test_api_conventions.py` fails when a route lacks `response_model=` or a request string field lacks `max_length` (two violations fixed)
+
+### Changed
+
+- The backend suite runs in about a minute instead of five (cheap bcrypt rounds in tests) and no longer depends on test order; svelte-check reports 0 errors and 0 warnings (was 13 and 3)
+- Stale facts corrected in `CLAUDE.md`, `CONTRIBUTING.md` and `docs/development.md` (868 tests)
+
 ## [2.11.1] - 2026-11-25
 
 ### Fixed

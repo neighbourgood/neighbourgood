@@ -21,6 +21,10 @@ def _get_smtp():
         return None
     try:
         smtp = smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10)
+    except Exception as e:
+        logger.warning("SMTP connection failed: %s", e)
+        return None
+    try:
         if settings.smtp_tls:
             smtp.starttls()
         if settings.smtp_user and settings.smtp_password:
@@ -28,6 +32,11 @@ def _get_smtp():
         return smtp
     except Exception as e:
         logger.warning("SMTP connection failed: %s", e)
+        # Do not leave the socket open when STARTTLS or login fails
+        try:
+            smtp.close()
+        except Exception:
+            pass
         return None
 
 

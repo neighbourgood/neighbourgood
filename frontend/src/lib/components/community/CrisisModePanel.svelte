@@ -90,10 +90,6 @@
   .crisis-section {
     margin-bottom: 1rem;
   }
-  .crisis-red {
-    border-inline-start: 3px solid var(--color-error);
-    padding-inline-start: 0.75rem;
-  }
   .crisis-header {
     display: flex;
     align-items: center;
@@ -135,8 +131,6 @@
     flex-wrap: wrap;
     font-size: 0.85rem;
     color: var(--color-text-muted);
-  }
-  .vote-threshold {
   }
   .vote-actions {
     display: flex;

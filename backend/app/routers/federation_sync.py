@@ -26,6 +26,7 @@ from app.models.resource import Resource
 from app.models.skill import Skill
 from app.models.sync import FederatedResource, FederatedSkill, InstanceSyncLog
 from app.models.user import User
+from app.utils.net import is_safe_url
 
 logger = logging.getLogger(__name__)
 
@@ -151,12 +152,19 @@ def get_sync_snapshot(
                 detail="Invalid `since` timestamp — use ISO-8601 format",
             )
 
-    resource_query = db.query(Resource).filter(Resource.is_available.is_(True))
+    # Same public surface as GET /resources and GET /skills: only listings
+    # shared with a community. Personal (community-less) items are not shown
+    # to anyone in the app, so they must not be handed to other instances.
+    resource_query = db.query(Resource).filter(Resource.community_id.isnot(None))
     if since_dt:
+        # An incremental pull must also see items that stopped being available,
+        # or peers would list them as available forever.
         resource_query = resource_query.filter(Resource.updated_at >= since_dt)
+    else:
+        resource_query = resource_query.filter(Resource.is_available.is_(True))
     resources = resource_query.all()
 
-    skill_query = db.query(Skill)
+    skill_query = db.query(Skill).filter(Skill.community_id.isnot(None))
     if since_dt:
         skill_query = skill_query.filter(Skill.updated_at >= since_dt)
     skills = skill_query.all()
@@ -287,6 +295,43 @@ def pull_from_all_instances(
     )
 
 
+# A snapshot comes from another server and is not validated by anyone but us.
+# One malformed item (wrong type, oversized text) must not abort the pull for
+# every instance, so each field is coerced to what the column can hold.
+
+_MAX_REMOTE_ID = 2**31 - 1
+
+
+def _items(data: dict, key: str) -> list[dict]:
+    items = data.get(key)
+    if not isinstance(items, list):
+        return []
+    return [item for item in items if isinstance(item, dict)]
+
+
+def _remote_id(item: dict) -> int | None:
+    value = item.get("remote_id")
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 < value <= _MAX_REMOTE_ID:
+        return None
+    return value
+
+
+def _text(value, default: str, limit: int) -> str:
+    return value[:limit] if isinstance(value, str) else default
+
+
+def _remote_datetime(value) -> Optional[datetime.datetime]:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parsed = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(datetime.timezone.utc)
+    return parsed.replace(tzinfo=None)
+
+
 def _pull_instance_snapshot(
     db: Session,
     inst: KnownInstance,
@@ -298,20 +343,27 @@ def _pull_instance_snapshot(
     """
     url = f"{inst.url}/federation/sync/snapshot"
     params = {"since": since} if since else {}
+    # Checked on every pull, not only when the instance was added: DNS can
+    # change afterwards and point the name at an internal address.
+    if not is_safe_url(inst.url):
+        logger.warning("Blocked sync pull from non-public URL: %s", inst.url)
+        return 0, 0, "Instance URL does not resolve to a public address"
     try:
-        resp = httpx.get(url, params=params, timeout=15)
+        resp = httpx.get(url, params=params, timeout=15, follow_redirects=False)
         resp.raise_for_status()
         data = resp.json()
     except Exception as exc:
         logger.warning("Sync pull from %s failed: %s", inst.url, exc)
         return 0, 0, str(exc)
+    if not isinstance(data, dict):
+        return 0, 0, "Snapshot is not a JSON object"
 
     resources_synced = 0
     skills_synced = 0
 
-    for item in data.get("resources", []):
-        remote_id = item.get("remote_id")
-        if not remote_id:
+    for item in _items(data, "resources"):
+        remote_id = _remote_id(item)
+        if remote_id is None:
             continue
         existing = (
             db.query(FederatedResource)
@@ -321,23 +373,17 @@ def _pull_instance_snapshot(
             )
             .first()
         )
-        remote_created_at = None
-        if item.get("created_at"):
-            try:
-                remote_created_at = datetime.datetime.fromisoformat(
-                    item["created_at"].replace("Z", "+00:00")
-                ).replace(tzinfo=None)
-            except ValueError:
-                pass
+        remote_created_at = _remote_datetime(item.get("created_at"))
 
         if existing:
-            existing.title = item.get("title", existing.title)
-            existing.description = item.get("description", existing.description)
-            existing.category = item.get("category", existing.category)
-            existing.condition = item.get("condition", existing.condition)
-            existing.community_name = item.get("community_name", existing.community_name)
-            existing.owner_display_name = item.get("owner_display_name", existing.owner_display_name)
-            existing.is_available = item.get("is_available", existing.is_available)
+            existing.title = _text(item.get("title"), existing.title, 200)
+            existing.description = _text(item.get("description"), existing.description, 5000)
+            existing.category = _text(item.get("category"), existing.category, 100)
+            existing.condition = _text(item.get("condition"), existing.condition, 100)
+            existing.community_name = _text(item.get("community_name"), existing.community_name, 200)
+            existing.owner_display_name = _text(item.get("owner_display_name"), existing.owner_display_name, 100)
+            if isinstance(item.get("is_available"), bool):
+                existing.is_available = item["is_available"]
             existing.remote_created_at = remote_created_at
             existing.synced_at = datetime.datetime.utcnow()
         else:
@@ -345,22 +391,22 @@ def _pull_instance_snapshot(
                 FederatedResource(
                     source_instance_id=inst.id,
                     remote_id=remote_id,
-                    title=item.get("title", ""),
-                    description=item.get("description", ""),
-                    category=item.get("category", "other"),
-                    condition=item.get("condition", ""),
-                    community_name=item.get("community_name", ""),
-                    owner_display_name=item.get("owner_display_name", ""),
-                    is_available=item.get("is_available", True),
+                    title=_text(item.get("title"), "", 200),
+                    description=_text(item.get("description"), "", 5000),
+                    category=_text(item.get("category"), "other", 100),
+                    condition=_text(item.get("condition"), "", 100),
+                    community_name=_text(item.get("community_name"), "", 200),
+                    owner_display_name=_text(item.get("owner_display_name"), "", 100),
+                    is_available=item.get("is_available") is not False,
                     remote_created_at=remote_created_at,
                     synced_at=datetime.datetime.utcnow(),
                 )
             )
         resources_synced += 1
 
-    for item in data.get("skills", []):
-        remote_id = item.get("remote_id")
-        if not remote_id:
+    for item in _items(data, "skills"):
+        remote_id = _remote_id(item)
+        if remote_id is None:
             continue
         existing = (
             db.query(FederatedSkill)
@@ -370,22 +416,15 @@ def _pull_instance_snapshot(
             )
             .first()
         )
-        remote_created_at = None
-        if item.get("created_at"):
-            try:
-                remote_created_at = datetime.datetime.fromisoformat(
-                    item["created_at"].replace("Z", "+00:00")
-                ).replace(tzinfo=None)
-            except ValueError:
-                pass
+        remote_created_at = _remote_datetime(item.get("created_at"))
 
         if existing:
-            existing.title = item.get("title", existing.title)
-            existing.description = item.get("description", existing.description)
-            existing.category = item.get("category", existing.category)
-            existing.skill_type = item.get("skill_type", existing.skill_type)
-            existing.community_name = item.get("community_name", existing.community_name)
-            existing.owner_display_name = item.get("owner_display_name", existing.owner_display_name)
+            existing.title = _text(item.get("title"), existing.title, 200)
+            existing.description = _text(item.get("description"), existing.description, 5000)
+            existing.category = _text(item.get("category"), existing.category, 100)
+            existing.skill_type = _text(item.get("skill_type"), existing.skill_type, 20)
+            existing.community_name = _text(item.get("community_name"), existing.community_name, 200)
+            existing.owner_display_name = _text(item.get("owner_display_name"), existing.owner_display_name, 100)
             existing.remote_created_at = remote_created_at
             existing.synced_at = datetime.datetime.utcnow()
         else:
@@ -393,12 +432,12 @@ def _pull_instance_snapshot(
                 FederatedSkill(
                     source_instance_id=inst.id,
                     remote_id=remote_id,
-                    title=item.get("title", ""),
-                    description=item.get("description", ""),
-                    category=item.get("category", "other"),
-                    skill_type=item.get("skill_type", "offer"),
-                    community_name=item.get("community_name", ""),
-                    owner_display_name=item.get("owner_display_name", ""),
+                    title=_text(item.get("title"), "", 200),
+                    description=_text(item.get("description"), "", 5000),
+                    category=_text(item.get("category"), "other", 100),
+                    skill_type=_text(item.get("skill_type"), "offer", 20),
+                    community_name=_text(item.get("community_name"), "", 200),
+                    owner_display_name=_text(item.get("owner_display_name"), "", 100),
                     remote_created_at=remote_created_at,
                     synced_at=datetime.datetime.utcnow(),
                 )

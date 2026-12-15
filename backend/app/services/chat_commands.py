@@ -35,7 +35,7 @@ from app.services.auth import hash_password
 from app.services.chat_i18n import LOCALES, catalog, locale_for_country, parse, t, word
 from app.services.crisis_votes import pending_vote_type, threshold_needed
 from app.services.mode import effective_mode
-from app.utils.authorization import is_community_member
+from app.utils.authorization import get_active_community_membership, is_community_member
 
 logger = logging.getLogger(__name__)
 
@@ -152,12 +152,11 @@ def _pick_locale(user: User | None, community: Community | None, alias_locale: s
 
 
 def _primary_community(db: Session, user: User) -> Community | None:
-    membership = db.query(CommunityMember).filter(CommunityMember.user_id == user.id).first()
+    # A merge leaves the old membership row behind; it must not shadow the live one
+    membership = get_active_community_membership(db, user.id)
     if not membership:
         return None
-    return db.query(Community).filter(
-        Community.id == membership.community_id, Community.is_active == True  # noqa: E712
-    ).first()
+    return db.query(Community).filter(Community.id == membership.community_id).first()
 
 
 def _error_text(ctx: _Ctx, exc: HTTPException) -> str:

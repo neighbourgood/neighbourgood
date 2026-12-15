@@ -85,14 +85,14 @@ Enhancement suggestions are tracked as GitHub issues. When creating an enhanceme
 ### Running Tests
 
 ```bash
-# Backend tests (all 198+ tests)
+# Backend tests (750+ tests, in-memory SQLite)
 cd backend
 pytest
 
 # Specific test file
 pytest tests/test_auth.py -v
 
-# With coverage
+# With coverage (pip install pytest-cov first; not in requirements.txt)
 pytest --cov=app tests/
 ```
 
@@ -101,6 +101,8 @@ pytest --cov=app tests/
 ```bash
 cd frontend
 npm run check        # svelte-check + TypeScript
+npm run check:i18n   # translation key parity across all 12 locales
+npm test             # frontend unit tests
 ```
 
 ## Coding Standards
