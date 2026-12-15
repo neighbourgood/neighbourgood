@@ -210,7 +210,7 @@ If `ai_available` is `false`, check that `NG_AI_PROVIDER` is set and Ollama is r
 | New resource shared | — | ✓ (all modes) |
 | New skill posted | — | ✓ (all modes) |
 | Member joined | — | ✓ (all modes) |
-| Emergency ticket created | ✓ | ✓ (Red Sky only) |
+| Emergency ticket created | ✓ (community leaders and admins, only for pings and high/critical requests; never the author) | ✓ (Red Sky only) |
 | Crisis mode changed | ✓ (all members) | — |
 
 ---

@@ -136,6 +136,7 @@
     "group_ticket": "*{urgency}*: درخواست اضطراری *{title}*. می‌توانی کمک کنی؟ {url}",
     "crisis_dm": "{community} حالا در حالت Red Sky (بحران) است.",
     "ticket_assigned_dm": "یک درخواست اضطراری به تو سپرده شد: *{title}*.",
+    "ticket_urgent_dm": "{urgency}: درخواست اضطراری جدید در {community}: *{title}*. می‌توانی کمک کنی؟ {url}",
     "digest_daily": "*امروز در {community}*",
     "digest_weekly": "*این هفته در {community}*",
     "digest_items": "تازه برای قرض گرفتن",

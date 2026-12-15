@@ -136,6 +136,7 @@
     "group_ticket": "*{urgency}*: ombi la dharura *{title}*. Unaweza kusaidia? {url}",
     "crisis_dm": "{community} sasa iko katika hali ya Red Sky (dharura).",
     "ticket_assigned_dm": "Umepewa ombi la dharura: *{title}*.",
+    "ticket_urgent_dm": "{urgency}: ombi jipya la dharura katika {community}: *{title}*. Unaweza kusaidia? {url}",
     "digest_daily": "*Leo katika {community}*",
     "digest_weekly": "*Wiki hii katika {community}*",
     "digest_items": "Mpya vya kuazima",

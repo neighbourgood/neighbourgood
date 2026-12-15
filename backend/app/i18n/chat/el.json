@@ -136,6 +136,7 @@
     "group_ticket": "*{urgency}*: αίτημα έκτακτης ανάγκης *{title}*. Μπορείς να βοηθήσεις; {url}",
     "crisis_dm": "Η κοινότητα {community} είναι πλέον σε Red Sky (κρίση).",
     "ticket_assigned_dm": "Σου ανατέθηκε αίτημα έκτακτης ανάγκης: *{title}*.",
+    "ticket_urgent_dm": "{urgency}: νέο αίτημα έκτακτης ανάγκης στο {community}: *{title}*. Μπορείς να βοηθήσεις; {url}",
     "digest_daily": "*Σήμερα στην κοινότητα {community}*",
     "digest_weekly": "*Αυτή την εβδομάδα στην κοινότητα {community}*",
     "digest_items": "Νέα για δανεισμό",

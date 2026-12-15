@@ -136,6 +136,7 @@
     "group_ticket": "*{urgency}*: екстрений запит *{title}*. Можеш допомогти? {url}",
     "crisis_dm": "{community} тепер у режимі Red Sky (криза).",
     "ticket_assigned_dm": "Тобі доручено екстрений запит: *{title}*.",
+    "ticket_urgent_dm": "{urgency}: новий екстрений запит у {community}: *{title}*. Можеш допомогти? {url}",
     "digest_daily": "*Сьогодні в {community}*",
     "digest_weekly": "*Цього тижня в {community}*",
     "digest_items": "Нове, що можна позичити",

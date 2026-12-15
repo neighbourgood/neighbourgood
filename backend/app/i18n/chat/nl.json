@@ -136,6 +136,7 @@
     "group_ticket": "*{urgency}*: noodverzoek *{title}*. Kun je helpen? {url}",
     "crisis_dm": "{community} staat nu in Red Sky-modus (crisis).",
     "ticket_assigned_dm": "Er is een noodverzoek aan je toegewezen: *{title}*.",
+    "ticket_urgent_dm": "{urgency}: nieuw noodverzoek in {community}: *{title}*. Kun je helpen? {url}",
     "digest_daily": "*Vandaag in {community}*",
     "digest_weekly": "*Deze week in {community}*",
     "digest_items": "Nieuw te leen",

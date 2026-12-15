@@ -52,7 +52,54 @@ def _format_personal(event_type: str, payload: dict) -> str | None:
     if event_type == "crisis.mode_changed":
         community = _e(payload.get("community_name", "Your community"))
         return f"<b>{community}</b> is now in Red Sky (crisis) mode."
+    if event_type == "ticket.created":
+        label = "Emergency ping" if payload.get("ticket_type") == "emergency_ping" else "Urgent request"
+        link = f"{settings.frontend_url.rstrip('/')}/triage/{payload['ticket_id']}" if payload.get("ticket_id") else ""
+        return (
+            f"{label} in <b>{_e(payload.get('community_name', 'your community'))}</b> "
+            f"[{_e(str(payload.get('urgency', '?')).upper())}]: <b>{_e(payload.get('title', '?'))}</b>"
+            + (f"\n{_e(link)}" if link else "")
+        )
     return None
+
+
+def urgent_ticket_recipients(
+    db, community_id: int | None, author_id: int | None, ticket_type: str, urgency: str
+) -> list[int]:
+    """Leaders and admins to tell personally about a new ticket.
+
+    Only pings and high/critical tickets qualify; the author is never included.
+    """
+    from app.models.community import CommunityMember
+
+    if community_id is None or not (ticket_type == "emergency_ping" or urgency in ("high", "critical")):
+        return []
+    rows = db.query(CommunityMember.user_id).filter(
+        CommunityMember.community_id == community_id,
+        CommunityMember.role.in_(("leader", "admin")),
+    )
+    return sorted({r[0] for r in rows if r[0] != author_id})
+
+
+def _email_urgent_ticket(db, user_ids: list[int], payload: dict) -> None:
+    from app.models.user import User
+    from app.services.notifications import send_email
+
+    link = f"{settings.frontend_url.rstrip('/')}/triage/{payload['ticket_id']}" if payload.get("ticket_id") else settings.frontend_url
+    kind = "Emergency ping" if payload.get("ticket_type") == "emergency_ping" else "Urgent request"
+    community = payload.get("community_name", "your community")
+    for u in db.query(User).filter(User.id.in_(user_ids), User.is_active == True).all():  # noqa: E712
+        try:
+            send_email(
+                to=u.email,
+                subject=f"{kind} in {community}: {payload.get('title', '')} – NeighbourGood",
+                body_text=(
+                    f"{kind} ({str(payload.get('urgency', '')).upper()}) in {community}:\n"
+                    f"{payload.get('title', '')}\n\nOpen it: {link}\n"
+                ),
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Urgent ticket email error: %s", exc)
 
 
 def _format_group(event_type: str, payload: dict) -> str | None:
@@ -157,7 +204,21 @@ def _dispatch_event(
     from app.models.user import User
     from app.models.webhook import Webhook
 
-    user_ids = user_ids or []
+    user_ids = list(user_ids or [])
+
+    # Pings and high/critical tickets also reach community leaders and admins
+    # personally (email, Telegram, WhatsApp); the author is left out.
+    if event_type == "ticket.created":
+        try:
+            leaders = urgent_ticket_recipients(
+                db, community_id, payload.get("author_id"),
+                payload.get("ticket_type", ""), payload.get("urgency", ""),
+            )
+            if leaders:
+                user_ids = sorted(set(user_ids) | set(leaders))
+                _email_urgent_ticket(db, leaders, payload)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Urgent ticket leader lookup error: %s", exc)
 
     # ── 1. Generic webhooks ──────────────────────────────────────
     try:

@@ -72,7 +72,7 @@ In groups, commands start with `!` (or `/`); everything else in the group is ign
 | `mine` / `meine` | Your items, skills and open requests (private chat only) |
 | `!events` / `!termine`, `!rsvp 3` / `!dabei 3` | Upcoming events and saying you'll come |
 | `!profile Anna` / `!profil Anna` | What a neighbour lends and can do |
-| `!sos no water on 3rd floor` / `!notfall …` | Urgent help request (posted to the group right away) |
+| `!sos no water on 3rd floor` / `!notfall …` | Urgent help request (posted to the group right away; leaders and admins who wrote to the bot also get it privately) |
 | `!ping …` / `!alarm …` | Emergency ping, Red Sky only |
 | `!status` / `!lage` | Red Sky state and open emergency requests |
 | `!vote` / `!abstimmen` | Vote to switch Red Sky on (or back off) |

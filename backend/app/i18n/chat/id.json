@@ -136,6 +136,7 @@
     "group_ticket": "*{urgency}*: permintaan darurat *{title}*. Bisa bantu? {url}",
     "crisis_dm": "{community} sekarang dalam mode Red Sky (krisis).",
     "ticket_assigned_dm": "Sebuah permintaan darurat ditugaskan kepadamu: *{title}*.",
+    "ticket_urgent_dm": "{urgency}: permintaan darurat baru di {community}: *{title}*. Bisakah kamu membantu? {url}",
     "digest_daily": "*Hari ini di {community}*",
     "digest_weekly": "*Minggu ini di {community}*",
     "digest_items": "Baru untuk dipinjam",
