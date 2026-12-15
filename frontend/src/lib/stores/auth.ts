@@ -4,7 +4,7 @@
  */
 
 import { writable, derived } from 'svelte/store';
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 
 export interface UserProfile {
 	id: number;

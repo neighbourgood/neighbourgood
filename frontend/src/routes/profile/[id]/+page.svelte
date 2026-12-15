@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { page } from '$app/stores';
-	import { browser } from '$app/environment';
+	import { page } from '$app/state';
+	import { toStore } from 'svelte/store';
+	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { isLoggedIn, user } from '$lib/stores/auth';
@@ -19,7 +20,9 @@
 	let loadingMore = false;
 	const PAGE_SIZE = 5;
 
-	$: userId = Number($page.params.id);
+	// $: only tracks stores in this legacy-mode component, so expose the param as one.
+	const profileId = toStore(() => page.params.id);
+	$: userId = Number($profileId);
 
 	const BADGE_COLORS: Record<string, string> = {
 		reliable_borrower: 'var(--color-success)',

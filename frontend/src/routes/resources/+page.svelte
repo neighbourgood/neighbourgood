@@ -8,7 +8,7 @@
 	import { isOnline } from '$lib/stores/offline';
 	import Icon from '$lib/components/Icon.svelte';
 	import ExpandableItem from '$lib/components/ExpandableItem.svelte';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { user } from '$lib/stores/auth';
 	import { RESOURCE_CATEGORY_ICON, TRUST_BADGE_ICON } from '$lib/icons';
 
@@ -136,7 +136,7 @@
 
 	onMount(async () => {
 		// The dashboard's "Share something" links here with ?new=1
-		if ($page.url.searchParams.get('new') === '1' && $isLoggedIn) showCreateForm = true;
+		if (page.url.searchParams.get('new') === '1' && $isLoggedIn) showCreateForm = true;
 		if ($isLoggedIn) {
 			await loadMyCommunities();
 		} else {

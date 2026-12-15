@@ -35,14 +35,14 @@ Current test count: **868 tests** across 48 test files (plus 15 frontend `node:t
 
 | Layer | Technology | Notes |
 |-------|-----------|-------|
-| Backend | Python 3.12 + FastAPI 0.115 | Async-capable, served by Uvicorn |
+| Backend | Python 3.12 + FastAPI 0.168 (Starlette 1.x) | Async-capable, served by Uvicorn |
 | ORM | SQLAlchemy 2.0 | `Mapped[type]` + `mapped_column()` style only |
 | Validation | Pydantic v2 + pydantic-settings | All schemas; `pydantic[email]` for `EmailStr` |
 | Database | PostgreSQL 16 (prod) / SQLite (dev + tests) | Switched via `NG_DATABASE_URL` |
 | Migrations | Alembic 1.14 | `render_as_batch=True` for SQLite compat |
 | Auth | Custom HS256 JWT (stdlib) + bcrypt via passlib | No third-party JWT library on purpose |
-| Frontend | SvelteKit 2 + Svelte 5 + TypeScript | Node adapter in Docker; static adapter option |
-| Build tool | Vite 6 | Dev proxy rewrites `/api` → backend |
+| Frontend | SvelteKit 3 + Svelte 5 + TypeScript 6 | Node adapter in Docker; static adapter option |
+| Build tool | Vite 8 | Dev proxy rewrites `/api` → backend; SvelteKit config (adapter, CSRF, `$lib` alias) lives in `vite.config.ts`, there is no `svelte.config.js` |
 | i18n | svelte-i18n | 12 languages + RTL (ar, fa); `npm run check:i18n` enforces key parity |
 | Deployment | Docker Compose | 3 services: `db` (pg), `backend`, `frontend`; backend/frontend pulled from `ghcr.io/neighbourgood/neighbourgood-{backend,frontend}` (published on `v*.*.*` tags by `.github/workflows/docker-publish.yml`) |
 

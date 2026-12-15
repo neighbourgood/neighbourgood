@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
@@ -47,7 +47,7 @@
 	let invites = $state<InviteOut[]>([]);
 	let activities = $state<ActivityOut[]>([]);
 
-	const communityId = $derived(Number($page.params.id));
+	const communityId = $derived(Number(page.params.id));
 
 	onMount(() => loadData());
 

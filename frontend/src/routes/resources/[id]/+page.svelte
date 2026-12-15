@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { get } from 'svelte/store';
 	import { api, apiUpload } from '$lib/api';
 	import { isLoggedIn, user, token } from '$lib/stores/auth';
@@ -67,7 +67,7 @@
 	);
 
 	onMount(async () => {
-		const id = $page.params.id;
+		const id = page.params.id;
 		try {
 			resource = await api<Resource>(`/resources/${id}`);
 			await loadBookings(Number(id));
