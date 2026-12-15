@@ -1,6 +1,6 @@
 /**
- * Per-account data kept on the device for offline use: the mesh message
- * queue, the offline triage store and the offline request queue.
+ * Per-account data kept on the device for offline use: the cached API
+ * responses, the mesh message queue, the offline triage store and the offline request queue.
  *
  * It is cleared on logout, and also when a different account signs in on the
  * same browser (e.g. after a session expired without an explicit logout), so
@@ -8,12 +8,13 @@
  */
 
 import { clearAllMeshData } from '$lib/stores/mesh';
+import { clearApiCache } from '$lib/api-cache';
 import { clearOfflineQueue } from '$lib/stores/offline';
 
 const OWNER_KEY = 'ng_local_data_owner';
 
 export async function clearLocalUserData(): Promise<void> {
-	await Promise.allSettled([clearAllMeshData(), clearOfflineQueue()]);
+	await Promise.allSettled([clearAllMeshData(), clearOfflineQueue(), clearApiCache()]);
 	try {
 		localStorage.removeItem(OWNER_KEY);
 		sessionStorage.removeItem('ng_mesh_last_sync');
