@@ -380,7 +380,7 @@ class TestPullEndpoint:
 
         captured_params = {}
 
-        def mock_get(url, params=None, timeout=None):
+        def mock_get(url, params=None, timeout=None, **kwargs):
             captured_params.update(params or {})
             mock_resp = MagicMock()
             mock_resp.status_code = 200
