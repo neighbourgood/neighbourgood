@@ -211,7 +211,8 @@ def claim_account(token: str, body: ClaimAccount, db: Session = Depends(get_db))
     if claimed != 1:
         db.rollback()
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Link expired or invalid")
-    user.email = body.email
+    # Stored lowercased like every other account (see auth.register)
+    user.email = body.email.lower()
     user.hashed_password = hash_password(body.password)
     user.account_type = "full"
     user.token_version += 1
