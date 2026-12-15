@@ -6,7 +6,7 @@ import re
 import time
 from dataclasses import dataclass
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -45,6 +45,7 @@ from app.services.mesh_signing import (
     verify_p1363,
 )
 from app.services.mode import effective_mode
+from app.services.webhooks import dispatch_event
 
 router = APIRouter(prefix="/mesh", tags=["mesh"])
 
@@ -153,6 +154,7 @@ def _is_duplicate(db: Session, msg: MeshMessageIn, attr: _Attribution) -> bool:
 @router.post("/sync", response_model=MeshSyncResponse)
 def sync_mesh_messages(
     body: MeshSyncRequest,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -191,8 +193,10 @@ def sync_mesh_messages(
             duplicates += 1
             continue
 
+        # Notifications for this message, sent only once its writes are committed
+        fan_out: list[tuple] = []
         try:
-            server_object_id, existing = _process_mesh_message(db, msg, attr)
+            server_object_id, existing = _process_mesh_message(db, msg, attr, fan_out)
             # Record as synced. Heartbeats/acks persist nothing, so they are not
             # recorded: otherwise any member could "squat" a real message's ID
             # with a junk heartbeat and make the genuine message a duplicate.
@@ -209,6 +213,10 @@ def sync_mesh_messages(
                     )
                 )
             db.commit()
+            # Same notifications as the REST paths (webhooks, Telegram, WhatsApp
+            # urgent posts): a ping carried over the mesh must alert people too
+            for args in fan_out:
+                background_tasks.add_task(dispatch_event, db, *args)
             if existing:
                 # The same ticket already exists (REST replay or another relay)
                 duplicates += 1
@@ -243,12 +251,14 @@ def sync_mesh_messages(
 
 
 def _process_mesh_message(
-    db: Session, msg: MeshMessageIn, attr: _Attribution
+    db: Session, msg: MeshMessageIn, attr: _Attribution, fan_out: list[tuple]
 ) -> tuple[int | None, bool]:
     """Process a single mesh message based on its type.
 
     Returns (server_object_id, existing): ``existing`` is True when the message
     resolved to an object that already existed (idempotent ticket create).
+    Notifications to send after commit are appended to ``fan_out`` as
+    ``dispatch_event`` arguments (without the session).
     """
     community = db.query(Community).filter(Community.id == msg.community_id).first()
     if not community or not community.is_active:
@@ -272,11 +282,11 @@ def _process_mesh_message(
         )
 
     if msg.type == "emergency_ticket":
-        return _sync_emergency_ticket(db, msg, attr, community)
+        return _sync_emergency_ticket(db, msg, attr, community, fan_out)
     elif msg.type == "ticket_comment":
         return _sync_ticket_comment(db, msg, attr), False
     elif msg.type == "crisis_vote":
-        _sync_crisis_vote(db, msg, attr.author, community)
+        _sync_crisis_vote(db, msg, attr.author, community, fan_out)
         return None, False
     elif msg.type == "direct_message":
         return _sync_direct_message(db, msg, attr), False
@@ -292,7 +302,7 @@ _CLIENT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
 
 def _sync_emergency_ticket(
-    db: Session, msg: MeshMessageIn, attr: _Attribution, community: Community
+    db: Session, msg: MeshMessageIn, attr: _Attribution, community: Community, fan_out: list[tuple]
 ) -> tuple[int, bool]:
     """Create an emergency ticket from a mesh message. Returns (ticket ID, already existed)."""
     user = attr.author
@@ -353,6 +363,19 @@ def _sync_emergency_ticket(
         commit=False,
     )
 
+    fan_out.append(
+        (
+            "ticket.created",
+            {
+                "title": ticket.title,
+                "ticket_type": ticket_type,
+                "urgency": urgency,
+                "community_name": community.name,
+            },
+            [],
+            msg.community_id,
+        )
+    )
     return ticket.id, False
 
 
@@ -803,7 +826,7 @@ def get_user_mesh_keys(
 
 
 def _sync_crisis_vote(
-    db: Session, msg: MeshMessageIn, user: User, community: Community
+    db: Session, msg: MeshMessageIn, user: User, community: Community, fan_out: list[tuple]
 ) -> None:
     """Record a crisis vote from a mesh message (by its verified or syncing author)."""
     data = msg.data
@@ -840,4 +863,19 @@ def _sync_crisis_vote(
         db.add(vote)
     db.flush()
     # Honour the same 60% threshold as POST /crisis/vote
-    apply_vote_threshold(db, msg.community_id, vote_type, user.id, commit=False)
+    new_mode = apply_vote_threshold(db, msg.community_id, vote_type, user.id, commit=False)
+    if new_mode == "red":
+        member_ids = [
+            row[0]
+            for row in db.query(CommunityMember.user_id)
+            .filter(CommunityMember.community_id == msg.community_id)
+            .all()
+        ]
+        fan_out.append(
+            (
+                "crisis.mode_changed",
+                {"community_name": community.name, "new_mode": new_mode},
+                member_ids,
+                msg.community_id,
+            )
+        )
