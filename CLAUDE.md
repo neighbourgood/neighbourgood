@@ -20,14 +20,14 @@ Token efficiency matters. Use the right model for the right task:
 
 ## Project Overview
 
-**NeighbourGood v2.11.1** — a self-hostable, federation-ready community resource-sharing platform with a **dual-state architecture**:
+**NeighbourGood v2.12.0** — a self-hostable, federation-ready community resource-sharing platform with a **dual-state architecture**:
 
 - **Blue Sky Mode** (normal operation): resource library, skill exchange, calendar bookings, community events, reputation/trust scores, community feed, direct messaging
 - **Red Sky Mode** (crisis operation): per-community crisis toggle or 60%-threshold community vote, emergency ticketing (request / offer / ping), neighbourhood leader roles, cross-instance Red Sky alerts
 
 Each instance exposes `/instance/info` so instances can discover and federate with each other.
 
-Current test count: **754 tests** across 43 test files (plus 15 frontend `node:test` tests via `npm test`) (all backend, pytest + in-memory SQLite).
+Current test count: **868 tests** across 48 test files (plus 15 frontend `node:test` tests via `npm test`) (all backend, pytest + in-memory SQLite).
 
 ---
 
@@ -514,6 +514,7 @@ Test files live in `backend/tests/`: one `test_<domain>.py` per router, plus cro
 
 | Version | Date | Highlights |
 |---------|------|-----------|
+| 2.12.0 | 2026-12-15 | Five-area review (code, design, quality, sharing, emergency): public federation snapshot and booking calendar no longer leak personal listings or borrower details, event attendee names for members only, Telegram webhook off the event loop with escaped replies, bounded JSON buffering; mesh-synced tickets and votes now notify, open tickets always sort first, emergency page opens offline and never drops a queued request; nav no longer overflows at 769–1440 px, lists load 100 items, CI workflow for tests and checks, svelte-check at 0 errors, suite ~1 min (868 tests) |
 | 2.11.1 | 2026-11-25 | `alembic upgrade head` works on an empty SQLite/PostgreSQL database: revisions that relied on the startup `create_all()` now check with `sa.inspect()` and create missing tables where first needed (`emergency_tickets`, `mesh_synced_messages`), named FK for SQLite batch, new head `d4e5f6a7b8c9` creates `mesh_checkins` and the federation sync tables, `tests/test_migrations.py` (754 tests) |
 | 2.11.0 | 2026-11-25 | WhatsApp bot via self-hosted WAHA bridge (separate opt-in installer step, `whatsapp` Compose profile): commands in 12 languages in groups and private chats, WhatsApp-only light accounts with claim link, daily/weekly group digest + immediate Red Sky/urgent posts, paced sending; write rules moved into `services/actions.py` (752 tests) |
 | 2.10.0 | 2026-11-19 | Prebuilt Docker images: `docker-publish.yml` builds backend + frontend for amd64/arm64 on `v*.*.*` tags and pushes to ghcr.io; compose pulls them (`NG_IMAGE_TAG` pins a release), `docker-compose.build.yml` override builds locally, installer pulls and only builds as a fallback (713 tests) |

@@ -54,8 +54,8 @@ export interface Booking {
 	id: number;
 	resource_id: number;
 	resource_title: string | null;
-	borrower_id: number;
-	borrower: UserInfo;
+	borrower_id: number | null;
+	borrower: UserInfo | null;
 	start_date: string;
 	end_date: string;
 	message: string | null;

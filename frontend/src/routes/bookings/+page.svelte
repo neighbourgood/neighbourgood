@@ -241,7 +241,7 @@
 								{#if isBorrowerOf(b)}
 									<span class="role-tag">{$t('bookings.you_requested')}</span>
 								{:else}
-									<span class="role-tag">{$t('bookings.requested_by', { values: { name: b.borrower.display_name } })}</span>
+									<span class="role-tag">{$t('bookings.requested_by', { values: { name: b.borrower?.display_name ?? '' } })}</span>
 								{/if}
 							</div>
 							{#if b.message}
