@@ -195,12 +195,33 @@ def test_leave_community_not_member(client, auth_headers):
     assert res.status_code == 404
 
 
+def test_members_list_requires_login(client, auth_headers):
+    created = _create_community(client, auth_headers)
+    assert client.get(f"/communities/{created['id']}/members").status_code == 403
+
+
+def test_members_list_forbidden_for_non_member(client, auth_headers):
+    created = _create_community(client, auth_headers)
+    outsider = _register(client, "outsider-members@test.com", "Outsider")
+    assert client.get(f"/communities/{created['id']}/members", headers=outsider).status_code == 403
+
+
+def test_members_list_open_to_platform_admin(client, auth_headers, db):
+    from app.models.user import User
+
+    created = _create_community(client, auth_headers)
+    admin = _register(client, "plat-admin@test.com", "Plat Admin")
+    db.query(User).filter(User.email == "plat-admin@test.com").update({"role": "admin"})
+    db.commit()
+    assert client.get(f"/communities/{created['id']}/members", headers=admin).status_code == 200
+
+
 def test_list_members(client, auth_headers):
     created = _create_community(client, auth_headers)
     other = _register(client, "member@test.com", "Member")
     client.post(f"/communities/{created['id']}/join", headers=other)
 
-    res = client.get(f"/communities/{created['id']}/members")
+    res = client.get(f"/communities/{created['id']}/members", headers=auth_headers)
     assert res.status_code == 200
     members = res.json()
     assert len(members) == 2

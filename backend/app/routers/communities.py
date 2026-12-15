@@ -17,6 +17,7 @@ from app.models.user import User
 from app.services.crisis_votes import handle_member_removed
 from app.utils.authorization import (
     get_active_community_membership,
+    is_community_member,
     require_admin,
     require_community,
 )
@@ -414,11 +415,17 @@ def promote_member(
 
 
 @router.get("/{community_id}/members", response_model=list[CommunityMemberOut])
-def list_members(community_id: int, db: Session = Depends(get_db)):
-    """List members of a community."""
+def list_members(
+    community_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """List members of a community (members and platform admins only)."""
     community = db.query(Community).filter(Community.id == community_id).first()
     if not community:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Community not found")
+    if current_user.role != "admin" and not is_community_member(db, community_id, current_user.id):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not a member of this community")
 
     members = (
         db.query(CommunityMember)
