@@ -215,14 +215,20 @@ def _exec_create_request(
             "ticket_type": "request",
             "urgency": "high",
             "community_name": community.name,
+            "ticket_id": ticket.id,
+            "author_id": user.id,
         },
         [],
         community.id,
     )
+    from app.services.webhooks import urgent_ticket_recipients
+
+    notified = bool(urgent_ticket_recipients(db, community.id, user.id, "request", "high"))
     return (
         f"Emergency request created in <b>{_e(community.name)}</b>:\n"
         f"<b>{_e(ticket.title)}</b>\n"
-        "Community leaders have been notified. Stay safe."
+        + ("Community leaders have been notified. " if notified else "")
+        + "Stay safe."
     )
 
 

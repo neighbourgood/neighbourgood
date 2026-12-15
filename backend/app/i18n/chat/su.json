@@ -136,6 +136,7 @@
     "group_ticket": "*{urgency}*: pamundut darurat *{title}*. Tiasa ngabantu? {url}",
     "crisis_dm": "{community} ayeuna aya dina mode Red Sky (krisis).",
     "ticket_assigned_dm": "Aya pamundut darurat nu dipasrahkeun ka anjeun: *{title}*.",
+    "ticket_urgent_dm": "{urgency}: pamundut darurat anyar di {community}: *{title}*. Tiasa ngabantosan? {url}",
     "digest_daily": "*Dinten ieu di {community}*",
     "digest_weekly": "*Minggon ieu di {community}*",
     "digest_items": "Énggal tiasa diinjeum",
