@@ -1598,10 +1598,10 @@
 		align-items: center;
 		gap: 0.6rem;
 		padding: 0.55rem 1.5rem;
-		background: var(--color-success-bg, rgba(16, 185, 129, 0.1));
-		border-bottom: 1px solid var(--color-success, #10b981);
+		background: var(--color-success-bg);
+		border-bottom: 1px solid var(--color-success);
 		font-size: 0.85rem;
-		color: var(--color-success, #065f46);
+		color: var(--color-success);
 	}
 
 	.sync-banner-dismiss {
@@ -1609,7 +1609,7 @@
 		background: none;
 		border: none;
 		font-size: 1.1rem;
-		color: var(--color-success, #10b981);
+		color: var(--color-success);
 		cursor: pointer;
 		padding: 0 0.2rem;
 		opacity: 0.7;

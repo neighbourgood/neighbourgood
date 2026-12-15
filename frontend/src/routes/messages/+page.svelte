@@ -635,7 +635,7 @@
 		padding: 0.4rem 1rem;
 		font-size: 0.82rem;
 		color: var(--color-success);
-		background: var(--color-success-bg, rgba(34, 197, 94, 0.1));
+		background: var(--color-success-bg);
 		text-align: center;
 	}
 
