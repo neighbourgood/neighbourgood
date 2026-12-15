@@ -10,7 +10,7 @@ import types
 import typing
 
 import annotated_types
-from fastapi.routing import APIRoute
+from fastapi.routing import APIRoute, iter_route_contexts
 from pydantic import BaseModel
 
 from app.main import app
@@ -27,7 +27,9 @@ _UNBOUNDED = re.compile(r"(?<!\\)[*+]|\{\d+,\}")
 
 
 def _api_routes():
-    return [r for r in app.routes if isinstance(r, APIRoute)]
+    # Newer FastAPI keeps included routers lazy; iter_route_contexts resolves
+    # prefixes and the effective route settings.
+    return [r for r in iter_route_contexts(app.routes) if isinstance(r.original_route, APIRoute)]
 
 
 def _is_str(annotation) -> bool:
@@ -77,7 +79,7 @@ def test_request_string_fields_have_max_length():
     for route in _api_routes():
         if route.body_field is None:
             continue
-        for model in _models(route.body_field.type_, seen):
+        for model in _models(route.body_field.field_info.annotation, seen):
             for name, field in model.model_fields.items():
                 if _is_str(field.annotation) and not _is_bounded(field):
                     unbounded.add(f"{model.__module__}.{model.__name__}.{name}")
