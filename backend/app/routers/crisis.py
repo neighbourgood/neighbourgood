@@ -283,7 +283,9 @@ def list_tickets(
         # Pull all matching tickets and sort in Python using the triage score
         # (avoids complex SQL expression for the composite score)
         all_items = query.all()
-        all_items.sort(key=_triage_score, reverse=True)
+        # Unresolved first: resolved critical tickets must not fill the page
+        # and push open ones past the limit
+        all_items.sort(key=lambda t: (t.status != "resolved", _triage_score(t)), reverse=True)
         items = all_items[skip: skip + limit]
     else:
         items = query.order_by(EmergencyTicket.created_at.desc()).offset(skip).limit(limit).all()

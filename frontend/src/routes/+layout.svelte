@@ -104,8 +104,11 @@
 
 		// Messages received over the mesh in a previous session stay queued until synced
 		restoreMeshMessages();
-		// Drop queued requests the service worker already replayed while no tab was open
-		reconcileWithServiceWorker();
+		// Drop queued requests the service worker already replayed while no tab was
+		// open, and send what is left from an earlier session (requests queued
+		// offline must not wait for the next offline→online switch)
+		if (navigator.onLine && $queueCount > 0) flushNow();
+		else reconcileWithServiceWorker();
 
 		// ── Service worker registration ───────────────────────────────────────
 		if ('serviceWorker' in navigator) {
@@ -263,7 +266,15 @@
 			if (document.visibilityState === 'visible') refreshCrisisAwareness();
 		};
 		document.addEventListener('visibilitychange', onVisible);
-		const crisisTimer = setInterval(() => refreshCrisisAwareness(), 60_000);
+		const crisisTimer = setInterval(() => {
+			refreshCrisisAwareness();
+			// Retry queued requests and mesh messages: the browser can report a
+			// connection the requests could not get through ("online" never fires again)
+			if (navigator.onLine) {
+				if ($queueCount > 0) flushNow();
+				syncMeshNow();
+			}
+		}, 60_000);
 
 		return () => {
 			unsub();

@@ -9,6 +9,7 @@ from app.services import actions
 from app.dependencies import get_current_user
 from app.models.activity import Activity
 from app.models.community import Community, CommunityMember
+from app.models.crisis import EmergencyTicket
 from app.models.event import Event
 from app.models.resource import Resource
 from app.models.skill import Skill
@@ -490,7 +491,8 @@ def merge_communities(
             db.add(new_member)
 
     # Move the source community's content so it stays visible to the merged group
-    for model in (Resource, Skill, Event, Activity):
+    # (emergency tickets included: open requests must not vanish with the source)
+    for model in (Resource, Skill, Event, Activity, EmergencyTicket):
         db.query(model).filter(model.community_id == source.id).update(
             {model.community_id: target.id}, synchronize_session=False
         )
