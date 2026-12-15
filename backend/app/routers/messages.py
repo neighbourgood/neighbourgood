@@ -9,8 +9,10 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
 from app.dependencies import get_current_user
+from app.models.booking import Booking
 from app.models.community import CommunityMember
 from app.models.message import Message
+from app.models.skill import Skill
 from app.models.user import User
 from app.utils.authorization import users_share_community as _share_community
 from app.services.notifications import notify_new_message
@@ -86,6 +88,26 @@ def send_message(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You can only message users within your communities",
         )
+
+    # A message may point at a booking between the two of them, or at any skill
+    # listing; an unknown id would otherwise only fail at the foreign key (500).
+    if body.booking_id is not None:
+        booking = (
+            db.query(Booking)
+            .options(joinedload(Booking.resource))
+            .filter(Booking.id == body.booking_id)
+            .first()
+        )
+        if not booking:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
+        parties = {booking.borrower_id, booking.resource.owner_id if booking.resource else None}
+        if not {current_user.id, body.recipient_id} <= parties:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You can only link a booking between you and the recipient",
+            )
+    if body.skill_id is not None and not db.query(Skill.id).filter(Skill.id == body.skill_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Skill not found")
 
     msg = Message(
         sender_id=current_user.id,

@@ -88,7 +88,9 @@
 			const results = await Promise.all(
 				months.map((d) =>
 					api<Booking[]>(
-						`/bookings/resource/${resourceId}/calendar?month=${d.getMonth() + 1}&year=${d.getFullYear()}`
+						`/bookings/resource/${resourceId}/calendar?month=${d.getMonth() + 1}&year=${d.getFullYear()}`,
+						// Signed in, the owner gets who borrows; everyone else only the dates
+						{ auth: get(isLoggedIn) }
 					)
 				)
 			);
@@ -416,7 +418,7 @@
 										<span class="booking-dates">{b.start_date} &rarr; {b.end_date}</span>
 										<span class="booking-duration">({$t('resources.days', { values: { days } })})</span>
 										<span class="booking-status" style="color: {statusColor(b.status)}">{$t('bookings.status_' + b.status)}</span>
-										{#if isOwner}
+										{#if isOwner && b.borrower}
 											<span class="booking-who">{b.borrower.display_name}</span>
 										{/if}
 									</div>

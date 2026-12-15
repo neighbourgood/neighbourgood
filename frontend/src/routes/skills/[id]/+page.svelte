@@ -40,7 +40,9 @@
 	let reviewError = $state('');
 	let reviewSuccess = $state('');
 	let submittingReview = $state(false);
-	let hasReviewed = $state(false);
+	// Derived, not set once on load: $user may only arrive after the reviews (the layout
+	// loads /users/me in parallel), and the newest-first list includes a review just sent.
+	const hasReviewed = $derived($user != null && reviews.some((r) => r.reviewer_id === $user?.id));
 	let confirmDelete = $state(false);
 
 	// Edit form (owner only)
@@ -63,9 +65,6 @@
 	async function loadReviews(skillId: number) {
 		try {
 			reviews = await api<ReviewOut[]>(`/reviews/skill/${skillId}`);
-			if ($isLoggedIn && $user) {
-				hasReviewed = reviews.some(r => r.reviewer_id === $user?.id);
-			}
 		} catch {
 			reviews = [];
 		}
@@ -88,7 +87,6 @@
 			});
 			reviewSuccess = $_('review.submitted');
 			reviewComment = '';
-			hasReviewed = true;
 			await loadReviews(skill.id);
 		} catch (err) {
 			reviewError = err instanceof Error ? err.message : $_('skills.review_failed');

@@ -24,6 +24,7 @@ from app.schemas.event import (
 )
 from app.services.activity import record_activity
 from app.services.webhooks import dispatch_event
+from app.utils.authorization import is_community_member
 
 router = APIRouter(prefix="/events", tags=["events"])
 
@@ -201,10 +202,13 @@ def get_event(
     db: Session = Depends(get_db),
     current_user: User | None = Depends(get_current_user_optional),
 ):
-    """Get a single event by ID, including the attendee list."""
+    """Get a single event by ID. Members of its community also get the attendee list."""
     event = _load_event(event_id, db)
+    is_member = current_user is not None and is_community_member(
+        db, event.community_id, current_user.id
+    )
     return _event_to_out(
-        event, current_user.id if current_user else None, include_attendees=True
+        event, current_user.id if current_user else None, include_attendees=is_member
     )
 
 

@@ -146,13 +146,16 @@
 				{#if isFull}
 					<span class="badge badge-error">{$t('events.detail.event_full')}</span>
 				{/if}
-				<button
-					class="btn rsvp-btn {event.is_attending ? 'btn-secondary' : 'btn-primary'}"
-					onclick={toggleAttend}
-					disabled={rsvpBusy || (isFull && !event.is_attending)}
-				>
-					{event.is_attending ? $t('events.unattend') : $t('events.attend')}
-				</button>
+				<!-- The server refuses new RSVPs once an event is over -->
+				{#if !isPast || event.is_attending}
+					<button
+						class="btn rsvp-btn {event.is_attending ? 'btn-secondary' : 'btn-primary'}"
+						onclick={toggleAttend}
+						disabled={rsvpBusy || (isFull && !event.is_attending)}
+					>
+						{event.is_attending ? $t('events.unattend') : $t('events.attend')}
+					</button>
+				{/if}
 			</div>
 
 			{#if rsvpError}
@@ -160,6 +163,8 @@
 			{/if}
 		</div>
 
+		<!-- attendees is null for people outside the event's community: names are for members only -->
+		{#if event.attendees}
 		<section class="card attendees-section">
 			<h2>{$t('events.detail.attendees_title')} ({event.attendee_count})</h2>
 			{#if event.attendees && event.attendees.length > 0}
@@ -179,6 +184,7 @@
 				<p class="empty">{$t('events.detail.no_attendees')}</p>
 			{/if}
 		</section>
+		{/if}
 	{/if}
 </div>
 
