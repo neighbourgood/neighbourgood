@@ -136,6 +136,7 @@
     "group_ticket": "*{urgency}* : demande d'urgence *{title}*. Tu peux aider ? {url}",
     "crisis_dm": "{community} est maintenant en mode Red Sky (crise).",
     "ticket_assigned_dm": "Une demande d'urgence t'a été confiée : *{title}*.",
+    "ticket_urgent_dm": "{urgency} : nouvelle demande d'urgence dans {community} : *{title}*. Peux-tu aider ? {url}",
     "digest_daily": "*Aujourd'hui à {community}*",
     "digest_weekly": "*Cette semaine à {community}*",
     "digest_items": "Nouveau à emprunter",

@@ -473,6 +473,8 @@ def create_ticket(
             "ticket_type": ticket_type,
             "urgency": urgency,
             "community_name": community.name,
+            "ticket_id": ticket.id,
+            "author_id": user.id,
         },
         [],
         community_id,

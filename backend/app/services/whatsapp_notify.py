@@ -42,6 +42,14 @@ def _personal_text(locale: str, event_type: str, payload: dict) -> str | None:
             title=plain(payload.get("resource_title", "")),
             status=t(locale, f"status.{status}") if status else "?",
         )
+    if event_type == "ticket.created":
+        return t(
+            locale, "ticket_urgent_dm",
+            urgency=t(locale, f"urgency.{payload.get('urgency', 'high')}"),
+            title=plain(payload.get("title", "")),
+            community=plain(payload.get("community_name", "")),
+            url=app_url(f"/triage/{payload['ticket_id']}" if payload.get("ticket_id") else "/triage"),
+        )
     if event_type == "ticket.assigned":
         return t(locale, "ticket_assigned_dm", title=plain(payload.get("title", "")))
     if event_type == "crisis.mode_changed" and payload.get("new_mode") == "red":
