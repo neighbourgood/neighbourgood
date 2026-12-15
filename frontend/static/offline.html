@@ -98,6 +98,12 @@
       margin-bottom: 2rem;
     }
 
+    .emergency-link {
+      margin-top: 1.25rem;
+      color: var(--color-primary);
+      font-weight: 600;
+      text-decoration: underline;
+    }
     .retry-btn {
       display: inline-flex;
       align-items: center;
@@ -149,5 +155,8 @@
     </svg>
     Try again
   </button>
+
+  <!-- The emergency page is cached by the service worker and works offline -->
+  <a class="emergency-link" href="/triage">Open the emergency page (works offline)</a>
 </body>
 </html>

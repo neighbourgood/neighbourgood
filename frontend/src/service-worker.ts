@@ -43,6 +43,16 @@ self.addEventListener('activate', (event) => {
 			)
 			// Take control of all open tabs immediately.
 			.then(() => self.clients.claim())
+			// Keep the emergency page available offline even if it was never opened
+			// (best effort: install must not fail when the server is unreachable)
+			.then(() =>
+				caches
+					.open(STATIC_CACHE)
+					.then((cache) =>
+						fetch('/triage').then((res) => (res.ok ? cache.put('/triage', res) : undefined))
+					)
+					.catch(() => {})
+			)
 	);
 });
 
@@ -122,13 +132,35 @@ async function apiNetworkFirst(request: Request): Promise<Response> {
 }
 
 /**
- * Network-first for page navigations: try network, serve the offline
- * fallback page when the network is unavailable.
+ * Pages that must open without a connection: the emergency page and the mesh
+ * dashboard. Their server-rendered HTML holds no personal data (the token
+ * lives in localStorage), and it is kept in the versioned static cache so it
+ * always matches the precached build chunks it loads.
+ */
+const OFFLINE_PAGES = ['/triage', '/mesh'];
+
+function isOfflinePage(pathname: string): boolean {
+	return OFFLINE_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
+/**
+ * Network-first for page navigations: try network, serve the cached copy of
+ * an emergency page or the offline fallback page when the network is
+ * unavailable.
  */
 async function navigationNetworkFirst(request: Request): Promise<Response> {
+	const url = new URL(request.url);
 	try {
-		return await fetch(request);
+		const response = await fetch(request);
+		if (response.ok && isOfflinePage(url.pathname)) {
+			const copy = response.clone();
+			caches.open(STATIC_CACHE).then((cache) => cache.put(url.pathname, copy)).catch(() => {});
+		}
+		return response;
 	} catch {
+		const cache = await caches.open(STATIC_CACHE);
+		const page = isOfflinePage(url.pathname) ? await cache.match(url.pathname) : undefined;
+		if (page) return page;
 		const offline = await caches.match('/offline.html');
 		return offline ?? new Response('Offline', { status: 503 });
 	}
@@ -255,12 +287,8 @@ async function flushOfflineQueue(): Promise<void> {
 				}
 			}
 		} catch {
-			const retries = (req.retryCount ?? 0) + 1;
-			if (retries < MAX_RETRIES) {
-				remaining.push({ ...req, retryCount: retries });
-			} else {
-				outcomes.push({ id: req.id, ok: false, status: 0, label: req.label });
-			}
+			// Network error: never give up on it (see flushQueue in offline.ts)
+			remaining.push(req);
 		}
 	}
 
