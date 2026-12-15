@@ -47,7 +47,7 @@ Full reference for the NeighbourGood REST API. Interactive docs available at `/d
 | `/bookings`                           | POST   | Yes  | Request to borrow a resource       |
 | `/bookings`                           | GET    | Yes  | List your bookings (role/status)   |
 | `/bookings/{id}`                      | GET    | Yes  | Get booking details                |
-| `/bookings/{id}`                      | PATCH  | Yes  | Update booking status              |
+| `/bookings/{id}`                      | PATCH  | Yes  | Update booking status (owner: approve, reject, complete, or cancel an approved booking; borrower: cancel pending or approved; the borrower is notified of each change) |
 | `/bookings/resource/{id}/calendar`    | GET    | No   | Calendar view of resource bookings |
 
 ## Messages

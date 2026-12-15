@@ -575,3 +575,43 @@ def test_calendar_different_month(client, auth_headers):
     res = client.get(f"/bookings/resource/{resource_id}/calendar?month=4&year=2099")
     assert res.status_code == 200
     assert len(res.json()) == 0
+
+
+def _approved_booking(client, owner_headers):
+    cid = _create_community(client, owner_headers)
+    borrower_headers = _register(client, "borrower@test.com", "Borrower", cid)
+    resource_id = _create_resource(client, owner_headers, cid)
+    booking_id = client.post(
+        "/bookings",
+        headers=borrower_headers,
+        json={"resource_id": resource_id, "start_date": "2099-03-01", "end_date": "2099-03-05"},
+    ).json()["id"]
+    res = client.patch(f"/bookings/{booking_id}", headers=owner_headers, json={"status": "approved"})
+    assert res.status_code == 200
+    return booking_id, cid, borrower_headers
+
+
+def test_owner_cancels_approved_booking_and_borrower_is_notified(client, auth_headers, monkeypatch):
+    booking_id, _, _ = _approved_booking(client, auth_headers)
+    sent = []
+    monkeypatch.setattr(
+        "app.services.actions.notify_booking_status", lambda email, title, status: sent.append((email, status))
+    )
+    res = client.patch(f"/bookings/{booking_id}", headers=auth_headers, json={"status": "cancelled"})
+    assert res.status_code == 200
+    assert res.json()["status"] == "cancelled"
+    assert sent == [("borrower@test.com", "cancelled")]
+
+
+def test_owner_cannot_cancel_completed_booking(client, auth_headers):
+    booking_id, _, _ = _approved_booking(client, auth_headers)
+    client.patch(f"/bookings/{booking_id}", headers=auth_headers, json={"status": "completed"})
+    res = client.patch(f"/bookings/{booking_id}", headers=auth_headers, json={"status": "cancelled"})
+    assert res.status_code == 409
+
+
+def test_third_user_cannot_cancel_approved_booking(client, auth_headers):
+    booking_id, cid, _ = _approved_booking(client, auth_headers)
+    other = _register(client, "other@test.com", "Other", cid)
+    res = client.patch(f"/bookings/{booking_id}", headers=other, json={"status": "cancelled"})
+    assert res.status_code == 403

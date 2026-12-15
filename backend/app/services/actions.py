@@ -98,7 +98,9 @@ def allowed_transitions(current: str, is_owner: bool, is_borrower: bool) -> list
         # mark their own booking complete to farm reputation points.
         if is_owner:
             transitions.append("completed")
-        if is_borrower:
+        # The lender can call it off too (item broke, unavailable); the
+        # borrower is told through the usual status-change notifications.
+        if is_owner or is_borrower:
             transitions.append("cancelled")
     return transitions
 
@@ -198,7 +200,7 @@ def create_booking(
 def set_booking_status(
     db: Session, user: User, *, booking_id: int, new_status: str, defer: Defer
 ) -> Booking:
-    """Owners (lenders) can approve/reject/complete; borrowers can cancel."""
+    """Owners (lenders) can approve/reject/complete or cancel an approved booking; borrowers can cancel."""
     booking = (
         db.query(Booking)
         .options(joinedload(Booking.borrower), joinedload(Booking.resource))

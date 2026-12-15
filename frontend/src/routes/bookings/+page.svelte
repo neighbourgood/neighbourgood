@@ -260,6 +260,7 @@
 							{#if b.status === 'approved'}
 								{#if isOwnerOf(b)}
 									<button class="btn btn-primary btn-sm" disabled={busyBooking === b.id} onclick={() => updateStatus(b.id, 'completed')}>{$t('bookings.mark_done')}</button>
+									<button class="btn btn-secondary btn-sm" disabled={busyBooking === b.id} onclick={() => updateStatus(b.id, 'cancelled')}>{$t('bookings.cancel')}</button>
 								{/if}
 								{#if isBorrowerOf(b)}
 									<button class="btn btn-danger-outline btn-sm" disabled={busyBooking === b.id} onclick={() => updateStatus(b.id, 'cancelled')}>{$t('bookings.cancel')}</button>
