@@ -5,6 +5,7 @@
 
 import { writable, derived } from 'svelte/store';
 import { browser } from '$app/environment';
+import { clearApiCache } from '$lib/api-cache';
 
 export interface UserProfile {
 	id: number;
@@ -62,7 +63,7 @@ token.subscribe((val) => {
 });
 
 /**
- * Sign out. Unless `keepOfflineData` is set (an expired session, where the same
+ * Sign out and drop the cached API responses. Unless `keepOfflineData` is set (an expired session, where the same
  * person usually signs in again), the mesh queue, the offline triage store and
  * the offline request queue are wiped so the next user of this device cannot
  * see or sync them.
@@ -70,6 +71,9 @@ token.subscribe((val) => {
 export async function logout(options: { keepOfflineData?: boolean } = {}): Promise<void> {
 	token.set(null);
 	user.set(null);
+	// Cached API responses (tickets, messages) must not outlive the session on
+	// a shared device; they are refetched on the next sign-in.
+	if (browser) await clearApiCache();
 	if (!options.keepOfflineData && browser) {
 		try {
 			const { clearLocalUserData } = await import('$lib/local-data');

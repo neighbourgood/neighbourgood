@@ -781,7 +781,7 @@
 	}
 
 	.sync-success {
-		background: var(--color-success-bg, rgba(16, 185, 129, 0.1));
+		background: var(--color-success-bg);
 		color: var(--color-success);
 	}
 
