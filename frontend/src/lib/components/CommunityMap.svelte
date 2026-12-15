@@ -25,6 +25,7 @@
 	let userLat = 51.1657; // Default: center of Germany
 	let userLng = 10.4515;
 	let centeredOnMine = false;
+	let framedAll = false;
 
 	// OpenFreeMap: free vector tiles from OpenStreetMap data, no API key or
 	// account (https://openfreemap.org). CARTO's basemaps now require a key.
@@ -177,6 +178,18 @@
 			if (home) {
 				map.jumpTo({ center: [home.longitude, home.latitude], zoom: 12 });
 				centeredOnMine = true;
+			} else if (!userLocated && !framedAll) {
+				// No own community and no location: frame every community on
+				// the instance instead of leaving guests on the country default.
+				const pts = list.filter((c) => c.latitude != null && c.longitude != null);
+				if (pts.length === 1) {
+					map.jumpTo({ center: [pts[0].longitude, pts[0].latitude], zoom: 12 });
+				} else if (pts.length > 1) {
+					const bounds = new maplibregl.LngLatBounds();
+					for (const c of pts) bounds.extend([c.longitude, c.latitude]);
+					map.fitBounds(bounds, { padding: 48, maxZoom: 12, duration: 0 });
+				}
+				if (pts.length) framedAll = true;
 			}
 		}
 	});

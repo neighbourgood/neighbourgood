@@ -256,6 +256,11 @@ h3, h4, h5, h6 {
 	font-weight: 600;
 }
 
+/* Buttons do not inherit the page font by default (inputs: see below) */
+button {
+	font-family: inherit;
+}
+
 /* ── Shared page layout ─────────────────────────────────────────── */
 
 .page-header {
@@ -476,7 +481,7 @@ input:focus, textarea:focus, select:focus {
    is not a text field (text fields keep their own border + glow above).
    :focus-visible means mouse users never see it. */
 
-:where(a, button, summary, [role='button'], [role='menuitem'], [role='tab'], input[type='checkbox'], input[type='radio']):focus-visible {
+:where(a, button, summary, [role='button'], [role='menuitem'], [role='menuitemradio'], [role='tab'], input[type='checkbox'], input[type='radio']):focus-visible {
 	outline: 2px solid var(--focus-ring);
 	outline-offset: 2px;
 	border-radius: var(--radius-sm);
@@ -1124,11 +1129,9 @@ label.field,
 	letter-spacing: 0;
 }
 
-[dir='rtl'] body,
-[dir='rtl'] p,
-[dir='rtl'] button,
-[dir='rtl'] a,
-[dir='rtl'] label,
-[dir='rtl'] span {
-	font-family: 'Segoe UI', 'Noto Sans Arabic', 'Noto Naskh Arabic', system-ui, sans-serif;
+/* Swap the body font token instead of forcing a font on every p/a/span:
+   that override also hit the Latin wordmark and anything that sets its own
+   font (Fraunces section titles, mono labels). */
+[dir='rtl'] {
+	--font-body: 'Segoe UI', 'Noto Sans Arabic', 'Noto Naskh Arabic', system-ui, sans-serif;
 }

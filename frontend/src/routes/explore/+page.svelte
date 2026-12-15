@@ -114,7 +114,7 @@
 			<h2>{$t('explore.cta_title')}</h2>
 			<p>{$t('explore.cta_desc')}</p>
 			<div class="cta-actions">
-				<a href="/register" class="btn-cta">{$t('auth.register_btn')}</a>
+				<a href="/register" class="btn btn-primary btn-lg">{$t('auth.register_btn')}</a>
 				<a href="/login" class="btn btn-secondary btn-lg">{$t('auth.have_account')}</a>
 			</div>
 		</section>
@@ -172,7 +172,7 @@
 
 	.list-card:hover {
 		border-color: var(--color-primary);
-		transform: translateY(-2px);
+		text-decoration: none;
 	}
 
 	/* Activity level shown by border tint, not a coloured stripe (design A) */
@@ -256,8 +256,7 @@
 		color: var(--color-text-muted);
 		margin-bottom: 1.25rem;
 		max-width: 500px;
-		margin-left: auto;
-		margin-right: auto;
+		margin-inline: auto;
 	}
 
 	.cta-actions {
