@@ -59,7 +59,7 @@ cd frontend && npm test
 cd frontend && npm run check:i18n
 ```
 
-`pytest` runs the backend suite (713 tests, in-memory SQLite, no database needed). `npm run check` runs svelte-check and TypeScript, `npm test` the frontend unit tests, and `check:i18n` makes sure every UI string exists in all 12 languages.
+`pytest` runs the backend suite (750+ tests, in-memory SQLite, no database needed). `npm run check` runs svelte-check and TypeScript, `npm test` the frontend unit tests, and `check:i18n` makes sure every UI string exists in all 12 languages. The **CI** workflow (`.github/workflows/ci.yml`) runs all of these plus `npm run build` on every push to `main` and every pull request.
 
 ## Releasing Docker images
 
