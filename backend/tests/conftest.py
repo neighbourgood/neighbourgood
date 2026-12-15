@@ -13,6 +13,11 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.main import app
+from app.services.auth import pwd_context
+
+# Cheapest bcrypt cost in tests: hashing at the production cost (12) is
+# most of the suite's run time. Real hashes are still produced and verified.
+pwd_context.update(bcrypt__rounds=4)
 
 TEST_DATABASE_URL = "sqlite://"
 
@@ -29,6 +34,21 @@ def setup_db():
     Base.metadata.create_all(bind=engine)
     yield
     Base.metadata.drop_all(bind=engine)
+
+
+@pytest.fixture(autouse=True)
+def reset_in_memory_limits():
+    """Start every test with empty login-lockout and rate-limit counters.
+
+    Both live in module globals, so failed logins or requests from one test
+    would otherwise count against later tests and make results order-dependent.
+    """
+    from app.middleware import rate_limit
+    from app.services import lockout
+
+    lockout._failures.clear()
+    rate_limit._store._windows.clear()
+    yield
 
 
 @pytest.fixture(autouse=True)

@@ -29,7 +29,7 @@
 		updated_at: string;
 	}
 
-	let skill: Skill | null = $state(null);
+	let skill = $state<Skill | null>(null);
 	let error = $state('');
 	let loading = $state(true);
 

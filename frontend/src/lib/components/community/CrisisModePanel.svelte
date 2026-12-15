@@ -136,8 +136,6 @@
     font-size: 0.85rem;
     color: var(--color-text-muted);
   }
-  .vote-threshold {
-  }
   .vote-actions {
     display: flex;
     gap: 0.5rem;

@@ -84,7 +84,7 @@ neighbourgood/
 │   │   └── services/           # auth, notifications, activity, telegram, webhooks
 │   └── tests/
 │       ├── conftest.py         # In-memory SQLite fixtures + auth_headers
-│       └── test_*.py           # 29 test files, one per router/domain
+│       └── test_*.py           # one file per router/domain, plus cross-cutting suites
 │
 └── frontend/
     ├── Dockerfile
@@ -99,13 +99,16 @@ neighbourgood/
         │   ├── types.ts        # Shared TS interfaces mirroring backend schemas
         │   ├── i18n/           # Internationalisation
         │   │   ├── index.ts        # svelte-i18n setup + locale detection
-        │   │   └── locales/        # en, ar, fr, es, sw, id, uk JSON files
+        │   │   └── locales/        # 12 JSON files: ar de el en es fa fr id nl su sw uk
         │   └── stores/
         │       ├── auth.ts     # token, user, isLoggedIn, logout()
         │       ├── theme.ts    # light/dark toggle, localStorage persistence
         │       ├── locale.ts   # currentLocale, isRTL, setLocale(), hydrateLocale()
-        │       └── offline.ts  # isOnline, offlineQueue, enqueueRequest(), flushQueue()
-        └── routes/             # SvelteKit file-based routing
+        │       ├── offline.ts  # isOnline, offlineQueue, enqueueRequest(), flushQueue()
+        │       ├── mesh.ts     # BLE mesh connection state, peers, messages
+        │       └── mesh-settings.ts # mesh networking opt-in toggle
+        └── routes/             # SvelteKit file-based routing (also: alerts, claim, events, federation,
+            │                   #   forgot-password, reset-password, mesh, profile — not all listed below)
             ├── +layout.svelte
             ├── +page.svelte          # Home / landing page
             ├── dashboard/            # User dashboard (v1.0.0)
@@ -173,7 +176,7 @@ alembic upgrade head
 
 ```bash
 cd backend
-pytest                          # full suite (~200 tests, ~5 s)
+pytest -q                       # full suite (750+ tests, in-memory SQLite)
 pytest tests/test_auth.py -v    # single file
 pytest --tb=short               # compact tracebacks
 ```
@@ -184,8 +187,12 @@ Tests use an in-memory SQLite database — no real DB needed. `NG_DEBUG=true` is
 
 ```bash
 cd frontend
-npm run check        # svelte-check + TypeScript
+npm run check        # svelte-check + TypeScript (must report 0 errors, 0 warnings)
+npm run check:i18n   # key parity across all 12 locales
+npm test             # node:test unit tests in tests/*.test.mjs
 ```
+
+CI (`.github/workflows/ci.yml`) runs the backend suite and these frontend checks plus `npm run build` on every push to `main` and every pull request; a non-blocking `audit` job reports `pip-audit` / `npm audit` findings. `tests/test_api_conventions.py` fails when a route lacks `response_model=` or a request string field lacks `max_length`.
 
 ---
 
@@ -273,6 +280,13 @@ def get_item(id: int, db: Session = Depends(get_db), current_user: User = Depend
 | `whatsapp.py` | WAHA bridge client: paced send queue, HMAC webhook check, session status/QR |
 | `chat_commands.py` / `chat_i18n.py` | WhatsApp command engine; command words and replies in `app/i18n/chat/<lang>.json` (12 locales, key parity tested) |
 | `whatsapp_notify.py` / `whatsapp_digest.py` | Private messages + urgent group posts; daily/weekly group digest loop (started in lifespan) |
+| `mode.py` | `effective_mode()` — Blue/Red Sky resolution incl. `NG_PLATFORM_MODE=red` |
+| `crisis_votes.py` | Crisis mode changes and the 60% vote, shared by REST, mesh sync and membership changes |
+| `lockout.py` | In-memory per-(email, IP) login lockout |
+| `account_deletion.py` | Anonymise a deleted user and remove what only they owned |
+| `mesh_signing.py` | ECDSA P-256 signatures on BLE mesh messages |
+| `matching.py` / `ai_client.py` / `telegram_ai.py` | Rule-based matching, optional OpenAI-compatible LLM re-ranking, Telegram natural-language intents |
+| `file_upload.py` | Image upload validation (magic bytes, extension allowlist) and storage |
 
 ### Configuration (`app/config.py`)
 
@@ -492,7 +506,7 @@ def test_not_found(client, auth_headers):
     assert res.status_code == 404
 ```
 
-Current test files (29): `test_activity`, `test_auth`, `test_bookings`, `test_communities`, `test_crisis`, `test_events`, `test_federation`, `test_federation_sync`, `test_instance`, `test_inventory`, `test_invites`, `test_matching`, `test_mesh_sync`, `test_messages`, `test_notifications`, `test_reputation`, `test_resource_community`, `test_resources`, `test_resources_phase2`, `test_reviews`, `test_security_phase4b`, `test_skills`, `test_status`, `test_telegram`, `test_telegram_ai`, `test_triage`, `test_trust`, `test_users`, `test_webhooks`, `test_whatsapp`, `test_whatsapp_digest`.
+Test files live in `backend/tests/`: one `test_<domain>.py` per router, plus cross-cutting suites such as `test_api_conventions` (route/schema rules), `test_crosscutting_contract` (403/401/404/422 for auth, users, communities, invites, activity), `test_migrations` / `test_auto_migration`, `test_security_*` and the `*_qa` regression suites. `conftest.py` lowers the bcrypt cost to 4 rounds so the suite stays fast.
 
 ---
 
@@ -570,7 +584,7 @@ Current test files (29): `test_activity`, `test_auth`, `test_bookings`, `test_co
 2. Import `api` from `$lib/api`, types from `$lib/types`, stores from `$lib/stores/auth`
 3. Guard with `if (!$isLoggedIn) goto('/login')` in `onMount`
 4. Use CSS variables only — no hardcoded colours
-5. Add translation keys for any new UI strings to all 7 locale JSON files in `src/lib/i18n/locales/`
+5. Add translation keys for any new UI strings to all 12 locale JSON files in `src/lib/i18n/locales/` (`npm run check:i18n` verifies)
 6. Add nav link in `+layout.svelte` if needed
 
 ### Add a new Alembic migration
@@ -594,7 +608,14 @@ frontend/src/lib/i18n/locales/es.json   # Spanish
 frontend/src/lib/i18n/locales/sw.json   # Swahili
 frontend/src/lib/i18n/locales/id.json   # Indonesian
 frontend/src/lib/i18n/locales/uk.json   # Ukrainian
+frontend/src/lib/i18n/locales/de.json   # German
+frontend/src/lib/i18n/locales/el.json   # Greek
+frontend/src/lib/i18n/locales/fa.json   # Farsi (RTL)
+frontend/src/lib/i18n/locales/nl.json   # Dutch
+frontend/src/lib/i18n/locales/su.json   # Sundanese
 ```
+
+`npm run check:i18n` fails on any missing or extra key.
 
 If you only have the English string, add the key with the English value as a placeholder in the other files and note it needs translation.
 
