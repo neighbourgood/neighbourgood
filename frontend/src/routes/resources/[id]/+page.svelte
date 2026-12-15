@@ -12,7 +12,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import { TRUST_BADGE_ICON } from '$lib/icons';
 
-	let resource: Resource | null = $state(null);
+	let resource = $state<Resource | null>(null);
 	let bookings: Booking[] = $state([]);
 	let error = $state('');
 	// Errors from actions on an already-loaded resource (upload, toggle, delete) are
@@ -39,7 +39,7 @@
 	const minDate = isoToday();
 
 	// Image upload
-	let imageInput: HTMLInputElement;
+	let imageInput: HTMLInputElement | undefined = $state();
 
 	// Edit form (owner only)
 	const EDIT_CATEGORIES = ['tool', 'vehicle', 'electronics', 'furniture', 'food', 'clothing', 'skill', 'other'];

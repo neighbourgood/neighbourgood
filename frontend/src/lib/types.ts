@@ -81,7 +81,7 @@ export interface CommunityOut {
 	is_active: boolean;
 	merged_into_id: number | null;
 	created_by?: UserInfo;
-	created_at?: string;
+	created_at: string;
 }
 
 export interface CommunityMember {

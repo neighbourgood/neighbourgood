@@ -115,7 +115,7 @@ export async function sendMessage(data: Uint8Array): Promise<void> {
 	if (!characteristic) {
 		throw new Error(get(t)('mesh.not_connected'));
 	}
-	await characteristic.writeValueWithoutResponse(data);
+	await characteristic.writeValueWithoutResponse(data as BufferSource);
 }
 
 /** Register a callback for incoming BLE messages. */

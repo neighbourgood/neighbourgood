@@ -350,8 +350,6 @@
 		white-space: nowrap;
 	}
 
-	.role-tag {
-	}
 
 	.message {
 		font-size: 0.85rem;
