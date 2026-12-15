@@ -2,11 +2,13 @@
 
 import datetime
 import hmac
+import html
 import secrets
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
+from starlette.concurrency import run_in_threadpool
 
 from app.config import settings
 from app.database import get_db
@@ -198,14 +200,35 @@ async def telegram_webhook(
     ):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid secret")
 
-    body = await request.json()
+    try:
+        body = await request.json()
+    except ValueError:
+        return {"ok": True}
+    if not isinstance(body, dict):
+        return {"ok": True}
+    # Database queries, Telegram API calls and the optional LLM request all
+    # block; run them off the event loop so one slow update does not stall
+    # every other request on this worker.
+    return await run_in_threadpool(_handle_update, body, db)
+
+
+def _e(value) -> str:
+    """Escape user-controlled text for Telegram's HTML parse mode."""
+    return html.escape(str(value), quote=False)
+
+
+def _handle_update(body: dict, db: Session) -> dict:
     message = body.get("message") or body.get("edited_message")
-    if not message:
+    if not isinstance(message, dict):
         return {"ok": True}
 
-    chat_id = str(message.get("chat", {}).get("id", ""))
-    text: str = message.get("text", "")
-    chat_type = message.get("chat", {}).get("type", "private")
+    chat = message.get("chat") if isinstance(message.get("chat"), dict) else {}
+    chat_id = str(chat.get("id", ""))
+    text = message.get("text")
+    if not isinstance(text, str) or not text.strip():
+        # Photos, stickers, joins etc. carry no text
+        return {"ok": True}
+    chat_type = chat.get("type", "private")
 
     # ── Natural language messages (private chats from linked users) ──────────
     if not text.startswith("/"):
@@ -254,7 +277,7 @@ async def telegram_webhook(
             db.commit()
             tg.send_message(
                 chat_id,
-                f"Your NeighbourGood account (<b>{user.display_name}</b>) is now linked!\n"
+                f"Your NeighbourGood account (<b>{_e(user.display_name)}</b>) is now linked!\n"
                 "You'll receive notifications for messages, bookings, and community events here.",
             )
         return {"ok": True}
@@ -282,7 +305,7 @@ async def telegram_webhook(
             db.commit()
             tg.send_message(
                 chat_id,
-                f"This group is now linked to <b>{community.name}</b> on NeighbourGood!\n"
+                f"This group is now linked to <b>{_e(community.name)}</b> on NeighbourGood!\n"
                 "Community announcements will be posted here.",
             )
         return {"ok": True}
@@ -322,13 +345,13 @@ async def telegram_webhook(
         if not matching_users:
             tg.send_message(
                 chat_id,
-                f"No members found matching '<b>{name_query}</b>' in {community.name}.",
+                f"No members found matching '<b>{_e(name_query)}</b>' in {_e(community.name)}.",
             )
             return {"ok": True}
 
         lines = []
         for u in matching_users[:3]:  # cap at 3 results
-            parts = [f"<b>{u.display_name}</b>"]
+            parts = [f"<b>{_e(u.display_name)}</b>"]
 
             if command_part in ("/profile", "/lending"):
                 resources = (
@@ -341,7 +364,7 @@ async def telegram_webhook(
                     .all()
                 )
                 if resources:
-                    titles = ", ".join(r.title for r in resources[:5])
+                    titles = ", ".join(_e(r.title) for r in resources[:5])
                     parts.append(f"  Lending: {titles}")
                 elif command_part == "/lending":
                     parts.append("  No items currently available")
@@ -357,7 +380,7 @@ async def telegram_webhook(
                     .all()
                 )
                 if skills:
-                    skill_list = ", ".join(f"{s.title} ({s.category})" for s in skills[:5])
+                    skill_list = ", ".join(f"{_e(s.title)} ({_e(s.category)})" for s in skills[:5])
                     parts.append(f"  Skills: {skill_list}")
                 elif command_part == "/skills":
                     parts.append("  No skills listed")

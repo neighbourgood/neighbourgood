@@ -20,6 +20,7 @@ from app.services.activity import record_activity
 from app.services.ai_client import get_ai_client
 from app.services.webhooks import dispatch_event
 from app.services.mode import effective_mode
+from app.utils.authorization import get_active_community_membership
 
 logger = logging.getLogger(__name__)
 
@@ -249,18 +250,11 @@ def _help_text(ai_available: bool) -> str:
 
 def get_primary_community(user: User, db: Session) -> Community | None:
     """Return the first active community the user belongs to, or None."""
-    membership = (
-        db.query(CommunityMember)
-        .filter(CommunityMember.user_id == user.id)
-        .first()
-    )
+    # A merge leaves the old membership row behind; it must not shadow the live one
+    membership = get_active_community_membership(db, user.id)
     if not membership:
         return None
-    return (
-        db.query(Community)
-        .filter(Community.id == membership.community_id, Community.is_active == True)  # noqa: E712
-        .first()
-    )
+    return db.query(Community).filter(Community.id == membership.community_id).first()
 
 
 # ── Public entry point ────────────────────────────────────────────────────────

@@ -25,6 +25,7 @@ from app.models.message import Message
 from app.models.resource import Resource
 from app.models.review import Review
 from app.models.skill import Skill
+from app.models.sync import FederatedResource, FederatedSkill, InstanceSyncLog
 from app.models.user import User
 from app.schemas.common import UTCDateTime
 from app.schemas.resource import VALID_CATEGORIES, VALID_CONDITIONS
@@ -247,6 +248,12 @@ def remove_instance(
     inst = db.query(KnownInstance).filter(KnownInstance.id == instance_id).first()
     if not inst:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Instance not found")
+    # The foreign keys cascade on PostgreSQL, but SQLite does not enforce them:
+    # without this, listings synced from the removed instance stay in the
+    # federated browse pages with no source.
+    db.query(FederatedResource).filter(FederatedResource.source_instance_id == inst.id).delete(synchronize_session=False)
+    db.query(FederatedSkill).filter(FederatedSkill.source_instance_id == inst.id).delete(synchronize_session=False)
+    db.query(InstanceSyncLog).filter(InstanceSyncLog.instance_id == inst.id).delete(synchronize_session=False)
     db.delete(inst)
     db.commit()
 
