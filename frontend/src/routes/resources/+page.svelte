@@ -53,6 +53,8 @@
 			if (filterCommunity) params.set('community_id', filterCommunity);
 			if (filterCategory) params.set('category', filterCategory);
 			if (searchQuery.trim()) params.set('q', searchQuery.trim());
+			// No paging on this page yet: ask for the API maximum instead of its default 20
+			params.set('limit', '100');
 
 			// Use raw fetch so we can inspect the X-Served-From header the
 			// service worker sets when replaying a cached response.

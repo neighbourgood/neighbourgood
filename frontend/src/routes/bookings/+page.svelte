@@ -19,33 +19,55 @@
 	let reviewRating = $state(5);
 	let reviewComment = $state('');
 	let submittingReview = $state(false);
-	let reviewedBookings = $state<Set<number>>(new Set());
+	// Who has reviewed each completed booking. "Reviewed by me" is derived so it is right
+	// even when the reviews arrive before /users/me has filled $user.
+	let reviewersByBooking = $state<Record<number, number[]>>({});
+	const reviewedBookings = $derived(
+		new Set(
+			Object.entries(reviewersByBooking)
+				.filter(([, ids]) => $user != null && ids.includes($user.id))
+				.map(([id]) => Number(id))
+		)
+	);
 	let actionError = $state('');
+	// The booking whose approve/reject/cancel/done request is in flight, so a
+	// double click cannot send a second transition that the server then refuses.
+	let busyBooking = $state<number | null>(null);
+	// Filters can change while a request is in flight; only the newest response is shown.
+	let loadSeq = 0;
 
 	async function loadBookings() {
+		const seq = ++loadSeq;
 		loading = true;
 		try {
 			const params = new URLSearchParams();
 			if (roleFilter) params.set('role', roleFilter);
 			if (statusFilter) params.set('status', statusFilter);
+			// The API pages at 20 by default and this page has no paging, so ask for the maximum
+			params.set('limit', '100');
 			const res = await api<{ items: Booking[]; total: number }>(
 				`/bookings?${params.toString()}`,
 				{ auth: true }
 			);
+			if (seq !== loadSeq) return;
 			bookings = Array.isArray(res?.items) ? res.items : [];
 			total = res?.total ?? 0;
 			const completedIds = bookings.filter(b => b.status === 'completed').map(b => b.id);
 			if (completedIds.length > 0) {
 				loadReviewStatus(completedIds);
 			}
-		} catch {
+		} catch (err) {
+			if (seq !== loadSeq) return;
 			bookings = [];
+			actionError = err instanceof Error ? err.message : $t('common.load_failed');
 		} finally {
-			loading = false;
+			if (seq === loadSeq) loading = false;
 		}
 	}
 
 	async function updateStatus(bookingId: number, newStatus: string) {
+		if (busyBooking !== null) return;
+		busyBooking = bookingId;
 		actionError = '';
 		try {
 			await api(`/bookings/${bookingId}`, {
@@ -56,6 +78,8 @@
 			await loadBookings();
 		} catch (err) {
 			actionError = err instanceof Error ? err.message : $t('common.error');
+		} finally {
+			busyBooking = null;
 		}
 	}
 
@@ -70,18 +94,17 @@
 	}
 
 	async function loadReviewStatus(bookingIds: number[]) {
-		const reviewed = new Set<number>();
-		for (const id of bookingIds) {
-			try {
-				const reviews = await api<ReviewOut[]>(`/reviews/booking/${id}`);
-				if (reviews.some(r => r.reviewer_id === $user?.id)) {
-					reviewed.add(id);
+		const entries = await Promise.all(
+			bookingIds.map(async (id) => {
+				try {
+					const reviews = await api<ReviewOut[]>(`/reviews/booking/${id}`);
+					return [id, reviews.map((r) => r.reviewer_id)] as const;
+				} catch {
+					return [id, []] as const;
 				}
-			} catch {
-				// ignore
-			}
-		}
-		reviewedBookings = reviewed;
+			})
+		);
+		reviewersByBooking = Object.fromEntries(entries);
 	}
 
 	async function submitReview() {
@@ -97,7 +120,10 @@
 					comment: reviewComment || null,
 				},
 			});
-			reviewedBookings = new Set([...reviewedBookings, reviewingBookingId]);
+			if ($user) {
+				const id = reviewingBookingId;
+				reviewersByBooking = { ...reviewersByBooking, [id]: [...(reviewersByBooking[id] ?? []), $user.id] };
+			}
 			reviewingBookingId = null;
 			reviewRating = 5;
 			reviewComment = '';
@@ -108,18 +134,15 @@
 		}
 	}
 
-	onMount(async () => {
-		if (!$isLoggedIn) {
-			goto('/login');
-			return;
-		}
-		await loadBookings();
+	onMount(() => {
+		if (!$isLoggedIn) goto('/login');
 	});
 
+	// Runs once on mount and again whenever a filter changes
 	$effect(() => {
 		roleFilter;
 		statusFilter;
-		loadBookings();
+		if ($isLoggedIn) loadBookings();
 	});
 </script>
 
@@ -228,18 +251,18 @@
 						<div class="booking-actions">
 							<span class="status status-pill" style="color: {statusColor(b.status)}">{$t(`bookings.status_${b.status}`)}</span>
 							{#if b.status === 'pending' && isOwnerOf(b)}
-								<button class="btn btn-primary btn-sm" onclick={() => updateStatus(b.id, 'approved')}>{$t('bookings.approve')}</button>
-								<button class="btn btn-danger-outline btn-sm" onclick={() => updateStatus(b.id, 'rejected')}>{$t('bookings.reject')}</button>
+								<button class="btn btn-primary btn-sm" disabled={busyBooking === b.id} onclick={() => updateStatus(b.id, 'approved')}>{$t('bookings.approve')}</button>
+								<button class="btn btn-danger-outline btn-sm" disabled={busyBooking === b.id} onclick={() => updateStatus(b.id, 'rejected')}>{$t('bookings.reject')}</button>
 							{/if}
 							{#if b.status === 'pending' && isBorrowerOf(b)}
-								<button class="btn btn-danger-outline btn-sm" onclick={() => updateStatus(b.id, 'cancelled')}>{$t('bookings.cancel')}</button>
+								<button class="btn btn-danger-outline btn-sm" disabled={busyBooking === b.id} onclick={() => updateStatus(b.id, 'cancelled')}>{$t('bookings.cancel')}</button>
 							{/if}
 							{#if b.status === 'approved'}
 								{#if isOwnerOf(b)}
-									<button class="btn btn-primary btn-sm" onclick={() => updateStatus(b.id, 'completed')}>{$t('bookings.mark_done')}</button>
+									<button class="btn btn-primary btn-sm" disabled={busyBooking === b.id} onclick={() => updateStatus(b.id, 'completed')}>{$t('bookings.mark_done')}</button>
 								{/if}
 								{#if isBorrowerOf(b)}
-									<button class="btn btn-danger-outline btn-sm" onclick={() => updateStatus(b.id, 'cancelled')}>{$t('bookings.cancel')}</button>
+									<button class="btn btn-danger-outline btn-sm" disabled={busyBooking === b.id} onclick={() => updateStatus(b.id, 'cancelled')}>{$t('bookings.cancel')}</button>
 								{/if}
 							{/if}
 							{#if b.status === 'completed' && !reviewedBookings.has(b.id)}
