@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { t } from 'svelte-i18n';
 	import { api } from '$lib/api';
 	import { isLoggedIn, user } from '$lib/stores/auth';
@@ -223,8 +223,8 @@
 			return;
 		}
 		await loadConversations();
-		const partnerId = $page.url.searchParams.get('partner');
-		const skillParam = $page.url.searchParams.get('skill');
+		const partnerId = page.url.searchParams.get('partner');
+		const skillParam = page.url.searchParams.get('skill');
 
 		// Pre-load skill context when navigating from a skill page
 		if (skillParam) {

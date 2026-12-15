@@ -2,7 +2,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import { SKILL_CATEGORY_ICON, TRUST_BADGE_ICON } from '$lib/icons';
 	import { onMount } from 'svelte';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { api } from '$lib/api';
 	import { isLoggedIn, user } from '$lib/stores/auth';
 	import { goto } from '$app/navigation';
@@ -96,7 +96,7 @@
 	}
 
 	onMount(async () => {
-		const id = $page.params.id;
+		const id = page.params.id;
 		try {
 			skill = await api<Skill>(`/skills/${id}`);
 			await loadReviews(skill.id);

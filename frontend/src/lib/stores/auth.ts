@@ -4,7 +4,7 @@
  */
 
 import { writable, derived } from 'svelte/store';
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import { clearApiCache } from '$lib/api-cache';
 
 export interface UserProfile {

@@ -9,7 +9,7 @@ How the code is organised and how to work on it. Code conventions are described 
 | Backend | Python 3.12, FastAPI, Uvicorn | SQLAlchemy 2.0 ORM, Pydantic v2 schemas |
 | Database | PostgreSQL 16 (production) / SQLite (development and tests) | Alembic migrations; missing columns are also added on startup |
 | Auth | Own HS256 JWT implementation + bcrypt | Token version claim for session invalidation |
-| Frontend | SvelteKit 2, Svelte 5, TypeScript, Vite 6 | Node adapter in Docker |
+| Frontend | SvelteKit 3, Svelte 5, TypeScript 6, Vite 8 | Node adapter in Docker |
 | Maps | MapLibre GL + OpenFreeMap | Free vector tiles, no API key, light and dark style |
 | Offline | Service worker + Web Bluetooth | PWA caching, offline request queue, BitChat BLE mesh gateway |
 | Languages | svelte-i18n | 12 languages, including right-to-left Arabic and Farsi |
