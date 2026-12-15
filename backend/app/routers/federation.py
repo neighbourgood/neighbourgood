@@ -170,6 +170,12 @@ class MigrationImport(BaseModel):
         return self
 
 
+class MigrationImportResult(BaseModel):
+    message: str
+    resources_created: int
+    skills_created: int
+
+
 # ── Instance Directory ──────────────────────────────────────────────
 
 
@@ -630,7 +636,7 @@ def export_my_data(
 # ── Instance Migration ──────────────────────────────────────────────
 
 
-@router.post("/migrate/import", status_code=status.HTTP_201_CREATED)
+@router.post("/migrate/import", response_model=MigrationImportResult, status_code=status.HTTP_201_CREATED)
 def import_user_data(
     body: MigrationImport,
     current_user: User = Depends(get_current_user),
