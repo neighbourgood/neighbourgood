@@ -367,8 +367,8 @@
 										{/if}
 									</div>
 									<button
-										class="btn btn-primary"
-									class:is-loading={joining === community.id}
+										class="btn btn-outline"
+										class:is-loading={joining === community.id}
 										onclick={() => joinCommunity(community.id, community.name)}
 										disabled={joining === community.id}
 									>
@@ -764,8 +764,6 @@
 		background: var(--color-primary-light);
 		border-color: var(--color-primary);
 		color: var(--color-primary-text);
-		transform: translateY(-1px);
-		box-shadow: var(--shadow);
 	}
 
 	.chip.added {

@@ -90,10 +90,6 @@
   .crisis-section {
     margin-bottom: 1rem;
   }
-  .crisis-red {
-    border-inline-start: 3px solid var(--color-error);
-    padding-inline-start: 0.75rem;
-  }
   .crisis-header {
     display: flex;
     align-items: center;

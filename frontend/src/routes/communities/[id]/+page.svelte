@@ -385,17 +385,17 @@
 		</div>
 
 		<!-- Tab navigation -->
-		<nav class="community-tabs">
-			<button class="community-tab" class:active={activeTab === 'overview'} onclick={() => activeTab = 'overview'}>{$t('communities.tab_overview')}</button>
-			<button class="community-tab" class:active={activeTab === 'members'} onclick={() => activeTab = 'members'}>{$t('communities.tab_members', { values: { count: members.length } })}</button>
-			<button class="community-tab" class:active={activeTab === 'resources'} onclick={() => activeTab = 'resources'}>{$t('communities.tab_resources', { values: { count: resourceTotal } })}</button>
+		<div class="community-tabs">
+			<button class="community-tab" class:active={activeTab === 'overview'} aria-current={activeTab === 'overview' ? 'true' : undefined} onclick={() => activeTab = 'overview'}>{$t('communities.tab_overview')}</button>
+			<button class="community-tab" class:active={activeTab === 'members'} aria-current={activeTab === 'members' ? 'true' : undefined} onclick={() => activeTab = 'members'}>{$t('communities.tab_members', { values: { count: members.length } })}</button>
+			<button class="community-tab" class:active={activeTab === 'resources'} aria-current={activeTab === 'resources' ? 'true' : undefined} onclick={() => activeTab = 'resources'}>{$t('communities.tab_resources', { values: { count: resourceTotal } })}</button>
 			{#if isMember}
-				<button class="community-tab" class:active={activeTab === 'emergency'} onclick={() => activeTab = 'emergency'}>{$t('nav.emergency')} {ticketTotal > 0 ? `(${ticketTotal})` : ''}</button>
+				<button class="community-tab" class:active={activeTab === 'emergency'} aria-current={activeTab === 'emergency' ? 'true' : undefined} onclick={() => activeTab = 'emergency'}>{$t('nav.emergency')} {ticketTotal > 0 ? `(${ticketTotal})` : ''}</button>
 			{/if}
 			{#if isAdmin}
-				<button class="community-tab" class:active={activeTab === 'admin'} onclick={() => activeTab = 'admin'}>{$t('communities.role_admin')}</button>
+				<button class="community-tab" class:active={activeTab === 'admin'} aria-current={activeTab === 'admin' ? 'true' : undefined} onclick={() => activeTab = 'admin'}>{$t('communities.role_admin')}</button>
 			{/if}
-		</nav>
+		</div>
 
 		<!-- Crisis Mode Status (overview tab) -->
 		{#if activeTab === 'overview'}
@@ -420,7 +420,7 @@
 					{#each activities as item (item.id)}
 						<li class="timeline-item">
 							<span class="timeline-actor">{item.actor.display_name}</span>
-							<span class="timeline-summary">{item.summary}</span>
+							<span class="timeline-summary"><bdi>{item.summary}</bdi></span>
 							<time class="timeline-time" datetime={item.created_at}>{timeAgo(item.created_at)}</time>
 						</li>
 					{/each}
@@ -648,10 +648,12 @@
 		font-size: 0.88rem;
 		font-weight: 500;
 		color: var(--color-text-muted);
+		font-family: inherit;
+		min-height: var(--tap-target);
 		cursor: pointer;
 		border-bottom: 3px solid transparent;
 		margin-bottom: -2px;
-		transition: all var(--transition-fast);
+		transition: color var(--transition-fast), border-color var(--transition-fast);
 		white-space: nowrap;
 	}
 
@@ -717,6 +719,11 @@
 	.actions {
 		margin-top: 1rem;
 		margin-bottom: 0.5rem;
+	}
+
+	/* A quiet text button: line its label up with the text above */
+	.actions .btn-secondary {
+		margin-inline-start: -1.1rem;
 	}
 
 	.merge-section {
@@ -952,7 +959,8 @@
 		margin-top: 1.5rem;
 		padding: 1rem 1.25rem;
 		background: var(--color-surface);
-		border-radius: 0.75rem;
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
 	}
 
 	.timeline-heading {

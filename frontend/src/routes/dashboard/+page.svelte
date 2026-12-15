@@ -677,7 +677,7 @@
 		}
 
 		.dash-head .btn {
-			display: none;
+			width: 100%;
 		}
 	}
 </style>
