@@ -215,6 +215,7 @@ All prefixed `NG_`. The app reads from `.env` via pydantic-settings.
 | `NG_TELEGRAM_WEBHOOK_SECRET` | No | derived | Webhook secret; derived from `NG_SECRET_KEY` + bot token when unset (always enforced) |
 | `NG_ADMIN_EMAILS` | No | `[]` | JSON array; matching accounts are promoted to platform admin on their next request |
 | `NG_MESH_MAX_MESSAGE_AGE_HOURS` | No | `72` | Mesh messages older than this are refused on sync |
+| `NG_TRUSTED_PROXIES` | No | `["frontend"]` | JSON array of IPs/CIDRs/hostnames; `X-Forwarded-For` is honoured only from loopback or these peers (rate limit + lockout) |
 | `NG_WEBHOOK_ALLOW_PRIVATE` | No | `false` | Allow outbound webhooks to private/LAN addresses (SSRF guard off) |
 | `NG_MAX_REQUEST_BODY_BYTES` | No | `1048576` | JSON request body limit (413 above); multipart uploads use the image limit |
 | `NG_IMAGE_TAG` | No | `latest` | Docker Compose only: published image release to run (e.g. `2.10.0`) |

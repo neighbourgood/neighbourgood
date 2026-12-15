@@ -181,7 +181,7 @@ setup_native() {
   NG_DEBUG=true \
     NG_DATABASE_URL="sqlite:///./neighbourgood.db" \
     NG_SECRET_KEY="$(read_env_value NG_SECRET_KEY)" \
-    nohup uvicorn app.main:app --host 0.0.0.0 --port 8300 \
+    nohup uvicorn app.main:app --host 127.0.0.1 --port 8300 \
     > "$INSTALL_DIR/backend.log" 2>&1 &
   echo $! > "$INSTALL_DIR/.backend.pid"
   deactivate

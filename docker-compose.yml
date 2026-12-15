@@ -22,7 +22,7 @@ services:
     image: ghcr.io/neighbourgood/neighbourgood-backend:${NG_IMAGE_TAG:-latest}
     container_name: ng-backend
     ports:
-      - "8300:8300"
+      - "127.0.0.1:8300:8300"
     env_file: .env
     environment:
       NG_DATABASE_URL: "postgresql://neighbourgood:neighbourgood@db:5432/neighbourgood"

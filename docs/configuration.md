@@ -85,6 +85,7 @@ Optional bot through an unofficial WhatsApp Web bridge (WAHA). Read [whatsapp-se
 | `NG_MAX_REQUEST_BODY_BYTES` | `1048576` (1 MB) | Largest JSON request body (413 above) |
 | `NG_UPLOAD_DIR` | `uploads` | Where resource images are stored |
 | `NG_MESH_MAX_MESSAGE_AGE_HOURS` | `72` | Mesh messages older than this are refused on sync |
+| `NG_TRUSTED_PROXIES` | `["frontend"]` | JSON array of IPs, CIDRs or hostnames. The backend believes `X-Forwarded-For` (rate limit and login lockout) only when the connecting peer is loopback or listed here. Hostnames are resolved at first use and re-checked every minute; names that do not resolve are ignored. The default covers the Compose `frontend` container |
 | `NG_WEBHOOK_ALLOW_PRIVATE` | `false` | Allow outbound webhooks to private/LAN addresses (turns the SSRF guard off) |
 
 Built-in limits that are not configurable: 5 login/register attempts per minute per IP, 200 API requests per minute per IP, 10 uploads per minute per IP, and a 15-minute lockout after 5 failed logins for the same email and IP.

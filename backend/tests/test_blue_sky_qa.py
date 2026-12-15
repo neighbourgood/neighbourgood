@@ -62,11 +62,19 @@ def test_public_endpoints_do_not_leak_email(client, auth_headers, community_id):
         f"/resources?community_id={community_id}",
         "/skills",
         f"/communities/{community_id}",
-        f"/communities/{community_id}/members",
-        f"/activity?community_id={community_id}",
         f"/bookings/resource/{rid}/calendar?month=3&year=2099",
     ):
         res = client.get(url)
+        assert res.status_code == 200, url
+        assert res.json(), url
+        _assert_no_pii(res.json())
+
+    # Members-only endpoints: still free of PII for a member
+    for url in (
+        f"/communities/{community_id}/members",
+        f"/activity?community_id={community_id}",
+    ):
+        res = client.get(url, headers=auth_headers)
         assert res.status_code == 200, url
         assert res.json(), url
         _assert_no_pii(res.json())

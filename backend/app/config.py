@@ -51,6 +51,11 @@ class Settings(BaseSettings):
     admin_name: str = ""
     admin_contact: str = ""
 
+    # Peers whose X-Forwarded-For header is believed (rate limit, login lockout):
+    # IPs, CIDRs or hostnames. Loopback is always trusted. Hostnames are resolved
+    # at first use (Compose service IPs are dynamic); unresolvable ones are ignored.
+    trusted_proxies: list[str] = ["frontend"]
+
     # Accounts with these emails are given the platform admin role (case-insensitive)
     admin_emails: list[str] = []
 

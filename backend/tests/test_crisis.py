@@ -447,7 +447,7 @@ def test_promote_to_leader(client, auth_headers):
     client.post(f"/communities/{cid}/join", headers=other)
 
     # Get member's user ID
-    members = client.get(f"/communities/{cid}/members").json()
+    members = client.get(f"/communities/{cid}/members", headers=auth_headers).json()
     member_user_id = [m for m in members if m["role"] == "member"][0]["user"]["id"]
 
     res = client.post(
@@ -466,7 +466,7 @@ def test_promote_requires_admin(client, auth_headers):
     member2 = _register(client, "m2@test.com", "M2")
     client.post(f"/communities/{cid}/join", headers=member2)
 
-    members = client.get(f"/communities/{cid}/members").json()
+    members = client.get(f"/communities/{cid}/members", headers=auth_headers).json()
     m2_id = [m for m in members if m["user"]["display_name"] == "M2"][0]["user"]["id"]
 
     # Member trying to promote another member
@@ -478,7 +478,7 @@ def test_promote_admin_fails(client, auth_headers):
     c = _create_community(client, auth_headers)
     cid = c["id"]
 
-    members = client.get(f"/communities/{cid}/members").json()
+    members = client.get(f"/communities/{cid}/members", headers=auth_headers).json()
     admin_id = members[0]["user"]["id"]
 
     res = client.post(f"/communities/{cid}/leaders/{admin_id}", headers=auth_headers)
@@ -492,7 +492,7 @@ def test_promote_already_leader_fails(client, auth_headers):
     other = _register(client, "member@test.com", "Member")
     client.post(f"/communities/{cid}/join", headers=other)
 
-    members = client.get(f"/communities/{cid}/members").json()
+    members = client.get(f"/communities/{cid}/members", headers=auth_headers).json()
     member_id = [m for m in members if m["role"] == "member"][0]["user"]["id"]
 
     # Promote once
@@ -509,7 +509,7 @@ def test_demote_leader(client, auth_headers):
     other = _register(client, "member@test.com", "Member")
     client.post(f"/communities/{cid}/join", headers=other)
 
-    members = client.get(f"/communities/{cid}/members").json()
+    members = client.get(f"/communities/{cid}/members", headers=auth_headers).json()
     member_id = [m for m in members if m["role"] == "member"][0]["user"]["id"]
 
     # Promote then demote
@@ -526,7 +526,7 @@ def test_demote_non_leader_fails(client, auth_headers):
     other = _register(client, "member@test.com", "Member")
     client.post(f"/communities/{cid}/join", headers=other)
 
-    members = client.get(f"/communities/{cid}/members").json()
+    members = client.get(f"/communities/{cid}/members", headers=auth_headers).json()
     member_id = [m for m in members if m["role"] == "member"][0]["user"]["id"]
 
     res = client.delete(
@@ -544,7 +544,7 @@ def test_list_leaders(client, auth_headers):
     m2 = _register(client, "m2@test.com", "Leader2")
     client.post(f"/communities/{cid}/join", headers=m2)
 
-    members = client.get(f"/communities/{cid}/members").json()
+    members = client.get(f"/communities/{cid}/members", headers=auth_headers).json()
     member_ids = [m["user"]["id"] for m in members if m["role"] == "member"]
 
     for uid in member_ids:
@@ -569,7 +569,7 @@ def test_leader_can_update_ticket(client, auth_headers):
     client.post(f"/communities/{cid}/join", headers=leader)
 
     # Promote leader
-    members = client.get(f"/communities/{cid}/members").json()
+    members = client.get(f"/communities/{cid}/members", headers=auth_headers).json()
     leader_uid = [m for m in members if m["user"]["display_name"] == "Leader"][0][
         "user"
     ]["id"]
