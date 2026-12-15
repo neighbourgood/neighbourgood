@@ -589,6 +589,10 @@ def attend_event(db: Session, user: User, event_id: int) -> Event:
             status_code=status.HTTP_409_CONFLICT, detail="Already attending this event"
         )
 
+    # Times are stored as naive UTC; an event without an end is over once it has started
+    if (event.end_at or event.start_at) < datetime.datetime.utcnow():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This event is already over")
+
     if event.max_attendees is not None and len(event.attendees) >= event.max_attendees:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Event is full")
 
