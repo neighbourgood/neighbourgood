@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
-  import { api } from '$lib/api';
-  import type { CommunityWhatsApp, WhatsAppLinkStart } from '$lib/types';
-  import Icon from '$lib/components/Icon.svelte';
+  import { api } from '#lib/api.ts';
+  import type { CommunityWhatsApp, WhatsAppLinkStart } from '#lib/types.ts';
+  import Icon from '#lib/components/Icon.svelte';
 
   let { communityId }: { communityId: number } = $props();
 

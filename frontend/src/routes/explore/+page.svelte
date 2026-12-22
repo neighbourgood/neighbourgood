@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { isLoggedIn } from '$lib/stores/auth';
+	import { isLoggedIn } from '#lib/stores/auth.ts';
 	import { t } from 'svelte-i18n';
-	import { api } from '$lib/api';
-	import CommunityMap from '$lib/components/CommunityMap.svelte';
-	import type { MapCommunity } from '$lib/types';
+	import { api } from '#lib/api.ts';
+	import CommunityMap from '#lib/components/CommunityMap.svelte';
+	import type { MapCommunity } from '#lib/types.ts';
 
 	function activityScore(c: MapCommunity): number {
 		return c.member_count + c.resource_count * 2 + c.skill_count * 2;

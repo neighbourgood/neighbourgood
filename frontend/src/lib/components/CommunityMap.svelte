@@ -2,8 +2,8 @@
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import { t } from 'svelte-i18n';
-	import { theme } from '$lib/stores/theme';
-	import type { MapCommunity } from '$lib/types';
+	import { theme } from '#lib/stores/theme.ts';
+	import type { MapCommunity } from '#lib/types.ts';
 
 	let {
 		communities = [],
@@ -170,6 +170,10 @@
 			markers.push(
 				new maplibregl.Marker({ element: el }).setLngLat([c.longitude, c.latitude]).setPopup(popup).addTo(map)
 			);
+			// Name the marker in text: in Red Sky "your community" differs from the others by lightness only.
+			const label = isMine ? `${c.name} (${get(t)('communities.your_community_paren')})` : c.name;
+			el.title = label;
+			el.setAttribute('aria-label', label);
 		}
 
 		// Center on the user's own community once, when it has coordinates.

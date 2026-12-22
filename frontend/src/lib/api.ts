@@ -5,8 +5,8 @@
 
 import { get } from 'svelte/store';
 import { t as i18n } from 'svelte-i18n';
-import { token } from '$lib/stores/auth';
-import { isOnline, enqueueRequest } from '$lib/stores/offline';
+import { token } from '#lib/stores/auth.ts';
+import { isOnline, enqueueRequest } from '#lib/stores/offline.ts';
 
 const BASE = '/api';
 
@@ -101,7 +101,7 @@ export async function api<T = unknown>(path: string, opts: RequestOptions = {}):
 async function handleUnauthorized(): Promise<void> {
 	if (typeof window === 'undefined') return;
 	try {
-		const { logout } = await import('$lib/stores/auth');
+		const { logout } = await import('#lib/stores/auth.ts');
 		// An expired session is usually followed by the same person signing in
 		// again; offline data is wiped if a different account signs in instead.
 		await logout({ keepOfflineData: true });

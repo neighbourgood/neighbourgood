@@ -127,7 +127,7 @@ def test_redeem_invite(client, auth_headers):
     assert "Welcome" in data["message"]
 
     # Verify membership
-    members = client.get(f"/communities/{community_id}/members")
+    members = client.get(f"/communities/{community_id}/members", headers=auth_headers)
     names = [m["user"]["display_name"] for m in members.json()]
     assert "Joiner" in names
 

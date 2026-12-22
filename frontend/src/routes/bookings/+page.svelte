@@ -2,11 +2,11 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { t } from 'svelte-i18n';
-	import { api } from '$lib/api';
-	import { isLoggedIn, user } from '$lib/stores/auth';
-	import { statusColor, type Booking, type ReviewOut } from '$lib/types';
-	import { offlineQueue, removeFromQueue, type QueuedRequest } from '$lib/stores/offline';
-	import Icon from '$lib/components/Icon.svelte';
+	import { api } from '#lib/api.ts';
+	import { isLoggedIn, user } from '#lib/stores/auth.ts';
+	import { statusColor, type Booking, type ReviewOut } from '#lib/types.ts';
+	import { offlineQueue, removeFromQueue, type QueuedRequest } from '#lib/stores/offline.ts';
+	import Icon from '#lib/components/Icon.svelte';
 
 	let bookings: Booking[] = $state([]);
 	let total = $state(0);
@@ -260,6 +260,7 @@
 							{#if b.status === 'approved'}
 								{#if isOwnerOf(b)}
 									<button class="btn btn-primary btn-sm" disabled={busyBooking === b.id} onclick={() => updateStatus(b.id, 'completed')}>{$t('bookings.mark_done')}</button>
+									<button class="btn btn-secondary btn-sm" disabled={busyBooking === b.id} onclick={() => updateStatus(b.id, 'cancelled')}>{$t('bookings.cancel')}</button>
 								{/if}
 								{#if isBorrowerOf(b)}
 									<button class="btn btn-danger-outline btn-sm" disabled={busyBooking === b.id} onclick={() => updateStatus(b.id, 'cancelled')}>{$t('bookings.cancel')}</button>

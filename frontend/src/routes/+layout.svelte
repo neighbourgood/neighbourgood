@@ -1,21 +1,21 @@
 <script lang="ts">
 	import '../app.css';
 	import { onMount } from 'svelte';
-	import { isLoggedIn, user, token, logout, syncTokenFromStorage } from '$lib/stores/auth';
-	import type { UserProfile } from '$lib/stores/auth';
-	import { theme, toggleTheme, bandwidth, toggleBandwidth, platformMode, refreshPlatformMode, crisisContext } from '$lib/stores/theme';
-	import { page } from '$app/stores';
+	import { isLoggedIn, user, token, logout, syncTokenFromStorage } from '#lib/stores/auth.ts';
+	import type { UserProfile } from '#lib/stores/auth.ts';
+	import { theme, toggleTheme, bandwidth, toggleBandwidth, platformMode, refreshPlatformMode, crisisContext } from '#lib/stores/theme.ts';
+	import { page } from '$app/state';
 	import { afterNavigate } from '$app/navigation';
-	import { api } from '$lib/api';
+	import { api } from '#lib/api.ts';
 	import { t } from 'svelte-i18n';
 	import { get } from 'svelte/store';
-	import { AVAILABLE_LOCALES } from '$lib/i18n';
-	import { setLocale, hydrateLocale, currentLocale } from '$lib/stores/locale';
-	import { isOnline, queueCount, flushQueue, initOfflineTracking, reconcileWithServiceWorker, replayFailures, dismissReplayFailures } from '$lib/stores/offline';
-	import { removeMeshMessages, getMeshMessages, restoreMeshMessages, syncMeshMessagesToServer } from '$lib/stores/mesh';
-	import { meshEnabled } from '$lib/stores/mesh-settings';
-	import { ensureMeshKeyRegistered } from '$lib/mesh-keys';
-	import { claimLocalData } from '$lib/local-data';
+	import { AVAILABLE_LOCALES } from '#lib/i18n/index.ts';
+	import { setLocale, hydrateLocale, currentLocale } from '#lib/stores/locale.ts';
+	import { isOnline, queueCount, flushQueue, initOfflineTracking, reconcileWithServiceWorker, replayFailures, dismissReplayFailures } from '#lib/stores/offline.ts';
+	import { removeMeshMessages, getMeshMessages, restoreMeshMessages, syncMeshMessagesToServer } from '#lib/stores/mesh.ts';
+	import { meshEnabled } from '#lib/stores/mesh-settings.ts';
+	import { ensureMeshKeyRegistered } from '#lib/mesh-keys.ts';
+	import { claimLocalData } from '#lib/local-data.ts';
 
 	// svelte-i18n is initialised (and its dictionary awaited) in +layout.ts
 	// so the first SSR render never races the locale loader.
@@ -43,7 +43,7 @@
 	let crisisBannerDismissedKey = $state('');
 	const isRed = $derived($platformMode === 'red');
 
-	const isBrowse = $derived($page.url.pathname.startsWith('/resources') || $page.url.pathname.startsWith('/skills'));
+	const isBrowse = $derived(page.url.pathname.startsWith('/resources') || page.url.pathname.startsWith('/skills'));
 
 	// Local offline data belongs to one account; while online, register this
 	// browser's mesh signing key so messages sent offline later can be verified
@@ -353,34 +353,34 @@
 		<div class="nav-links" id="primary-nav-links" class:has-tabs={$isLoggedIn} class:mobile-open={mobileMenuOpen}>
 			{#if $isLoggedIn && isRed}
 				<!-- Red Sky: crisis-relevant items only; every other page stays reachable by URL -->
-				<a href="/triage" class="nav-link nav-link-crisis" class:active={$page.url.pathname.startsWith('/triage')} onclick={closeMobileMenu}>{$t('nav.emergency')}</a>
+				<a href="/triage" class="nav-link nav-link-crisis" class:active={page.url.pathname.startsWith('/triage')} onclick={closeMobileMenu}>{$t('nav.emergency')}</a>
 				<a href="/resources" class="nav-link" class:active={isBrowse} onclick={closeMobileMenu}>{$t('nav.resources')}</a>
-				<a href="/messages" class="nav-link" class:active={$page.url.pathname === '/messages'} onclick={closeMobileMenu}>
+				<a href="/messages" class="nav-link" class:active={page.url.pathname === '/messages'} onclick={closeMobileMenu}>
 					{$t('nav.messages')}
 					{#if unreadCount > 0}
 						<span class="nav-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
 					{/if}
 				</a>
-				<a href="/explore" class="nav-link" class:active={$page.url.pathname === '/explore'} onclick={closeMobileMenu}>{$t('nav.map')}</a>
+				<a href="/explore" class="nav-link" class:active={page.url.pathname === '/explore'} onclick={closeMobileMenu}>{$t('nav.map')}</a>
 				{#if $meshEnabled}
-					<a href="/mesh" class="nav-link" class:active={$page.url.pathname.startsWith('/mesh')} onclick={closeMobileMenu}>{$t('nav.mesh')}</a>
+					<a href="/mesh" class="nav-link" class:active={page.url.pathname.startsWith('/mesh')} onclick={closeMobileMenu}>{$t('nav.mesh')}</a>
 				{/if}
-				<a href="/alerts" class="nav-link" class:active={$page.url.pathname.startsWith('/alerts')} onclick={closeMobileMenu}>{$t('nav.alerts')}</a>
-				<a href="/communities" class="nav-link" class:active={$page.url.pathname.startsWith('/communities')} onclick={closeMobileMenu}>{$t('nav.communities')}</a>
+				<a href="/alerts" class="nav-link" class:active={page.url.pathname.startsWith('/alerts')} onclick={closeMobileMenu}>{$t('nav.alerts')}</a>
+				<a href="/communities" class="nav-link" class:active={page.url.pathname.startsWith('/communities')} onclick={closeMobileMenu}>{$t('nav.communities')}</a>
 			{:else if $isLoggedIn}
-				<a href="/dashboard" class="nav-link" class:active={$page.url.pathname === '/dashboard'} onclick={closeMobileMenu}>{$t('nav.home')}</a>
-				<a href="/resources" class="nav-link" class:active={$page.url.pathname.startsWith('/resources') || $page.url.pathname.startsWith('/skills')} onclick={closeMobileMenu}>{$t('nav.browse')}</a>
-				<a href="/bookings" class="nav-link" class:active={$page.url.pathname === '/bookings'} onclick={closeMobileMenu}>{$t('nav.bookings')}</a>
-				<a href="/communities" class="nav-link" class:active={$page.url.pathname.startsWith('/communities') || $page.url.pathname === '/explore'} onclick={closeMobileMenu}>{$t('nav.communities')}</a>
-				<a href="/events" class="nav-link" class:active={$page.url.pathname.startsWith('/events')} onclick={closeMobileMenu}>{$t('nav.events')}</a>
-				<a href="/messages" class="nav-link" class:active={$page.url.pathname === '/messages'} onclick={closeMobileMenu}>
+				<a href="/dashboard" class="nav-link" class:active={page.url.pathname === '/dashboard'} onclick={closeMobileMenu}>{$t('nav.home')}</a>
+				<a href="/resources" class="nav-link" class:active={page.url.pathname.startsWith('/resources') || page.url.pathname.startsWith('/skills')} onclick={closeMobileMenu}>{$t('nav.browse')}</a>
+				<a href="/bookings" class="nav-link" class:active={page.url.pathname === '/bookings'} onclick={closeMobileMenu}>{$t('nav.bookings')}</a>
+				<a href="/communities" class="nav-link" class:active={page.url.pathname.startsWith('/communities') || page.url.pathname === '/explore'} onclick={closeMobileMenu}>{$t('nav.communities')}</a>
+				<a href="/events" class="nav-link" class:active={page.url.pathname.startsWith('/events')} onclick={closeMobileMenu}>{$t('nav.events')}</a>
+				<a href="/messages" class="nav-link" class:active={page.url.pathname === '/messages'} onclick={closeMobileMenu}>
 					{$t('nav.messages')}
 					{#if unreadCount > 0}
 						<span class="nav-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
 					{/if}
 				</a>
 			{:else}
-				<a href="/explore" class="nav-link" class:active={$page.url.pathname === '/explore'} onclick={closeMobileMenu}>{$t('nav.explore')}</a>
+				<a href="/explore" class="nav-link" class:active={page.url.pathname === '/explore'} onclick={closeMobileMenu}>{$t('nav.explore')}</a>
 			{/if}
 
 			<button
@@ -562,7 +562,7 @@
 	<nav class="bottom-nav" class:crisis={$platformMode === 'red'} aria-label={$t('nav.quick_nav')}>
 		<!-- Red Sky: Resources, Emergency, Messages, Map; everything else stays under More -->
 		{#if !isRed}
-			<a href="/dashboard" class="bn-item" class:active={$page.url.pathname === '/dashboard'} aria-current={$page.url.pathname === '/dashboard' ? 'page' : undefined}>
+			<a href="/dashboard" class="bn-item" class:active={page.url.pathname === '/dashboard'} aria-current={page.url.pathname === '/dashboard' ? 'page' : undefined}>
 				<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>
 				<span>{$t('nav.home')}</span>
 			</a>
@@ -572,17 +572,17 @@
 			<span>{isRed ? $t('nav.resources') : $t('nav.browse')}</span>
 		</a>
 		{#if $platformMode === 'red'}
-			<a href="/triage" class="bn-item bn-crisis" class:active={$page.url.pathname.startsWith('/triage')} aria-current={$page.url.pathname.startsWith('/triage') ? 'page' : undefined}>
+			<a href="/triage" class="bn-item bn-crisis" class:active={page.url.pathname.startsWith('/triage')} aria-current={page.url.pathname.startsWith('/triage') ? 'page' : undefined}>
 				<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
 				<span>{$t('nav.emergency')}</span>
 			</a>
 		{:else}
-			<a href="/bookings" class="bn-item" class:active={$page.url.pathname === '/bookings'} aria-current={$page.url.pathname === '/bookings' ? 'page' : undefined}>
+			<a href="/bookings" class="bn-item" class:active={page.url.pathname === '/bookings'} aria-current={page.url.pathname === '/bookings' ? 'page' : undefined}>
 				<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
 				<span>{$t('nav.bookings')}</span>
 			</a>
 		{/if}
-		<a href="/messages" class="bn-item" class:active={$page.url.pathname === '/messages'} aria-current={$page.url.pathname === '/messages' ? 'page' : undefined}>
+		<a href="/messages" class="bn-item" class:active={page.url.pathname === '/messages'} aria-current={page.url.pathname === '/messages' ? 'page' : undefined}>
 			<span class="bn-icon">
 				<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
 				{#if unreadCount > 0}<span class="bn-badge" aria-hidden="true">{unreadCount > 9 ? '9+' : unreadCount}</span>{/if}
@@ -590,7 +590,7 @@
 			<span>{$t('nav.messages')}{#if unreadCount > 0}<span class="sr-only"> ({unreadCount})</span>{/if}</span>
 		</a>
 		{#if isRed}
-			<a href="/explore" class="bn-item" class:active={$page.url.pathname === '/explore'} aria-current={$page.url.pathname === '/explore' ? 'page' : undefined}>
+			<a href="/explore" class="bn-item" class:active={page.url.pathname === '/explore'} aria-current={page.url.pathname === '/explore' ? 'page' : undefined}>
 				<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
 				<span>{$t('nav.map')}</span>
 			</a>
@@ -1598,10 +1598,10 @@
 		align-items: center;
 		gap: 0.6rem;
 		padding: 0.55rem 1.5rem;
-		background: var(--color-success-bg, rgba(16, 185, 129, 0.1));
-		border-bottom: 1px solid var(--color-success, #10b981);
+		background: var(--color-success-bg);
+		border-bottom: 1px solid var(--color-success);
 		font-size: 0.85rem;
-		color: var(--color-success, #065f46);
+		color: var(--color-success);
 	}
 
 	.sync-banner-dismiss {
@@ -1609,7 +1609,7 @@
 		background: none;
 		border: none;
 		font-size: 1.1rem;
-		color: var(--color-success, #10b981);
+		color: var(--color-success);
 		cursor: pointer;
 		padding: 0 0.2rem;
 		opacity: 0.7;

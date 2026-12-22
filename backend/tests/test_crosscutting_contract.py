@@ -22,13 +22,15 @@ PROTECTED = [
     ("DELETE", "/communities/1/leave"),
     ("POST", "/communities/1/members/1/promote"),
     ("GET", "/activity/my"),
+    ("GET", "/activity"),
+    ("GET", "/communities/1/members"),
     ("POST", "/invites"),
     ("GET", "/invites"),
     ("POST", "/invites/somecode/redeem"),
     ("DELETE", "/invites/1"),
 ]
 
-PUBLIC = ["/status", "/instance/info", "/auth/csrf-token", "/communities/map", "/activity"]
+PUBLIC = ["/status", "/instance/info", "/auth/csrf-token", "/communities/map"]
 
 
 @pytest.mark.parametrize("method,path", PROTECTED)

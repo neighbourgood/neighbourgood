@@ -47,7 +47,7 @@ Full reference for the NeighbourGood REST API. Interactive docs available at `/d
 | `/bookings`                           | POST   | Yes  | Request to borrow a resource       |
 | `/bookings`                           | GET    | Yes  | List your bookings (role/status)   |
 | `/bookings/{id}`                      | GET    | Yes  | Get booking details                |
-| `/bookings/{id}`                      | PATCH  | Yes  | Update booking status              |
+| `/bookings/{id}`                      | PATCH  | Yes  | Update booking status (owner: approve, reject, complete, or cancel an approved booking; borrower: cancel pending or approved; the borrower is notified of each change) |
 | `/bookings/resource/{id}/calendar`    | GET    | No   | Calendar view of resource bookings |
 
 ## Messages
@@ -72,7 +72,7 @@ Full reference for the NeighbourGood REST API. Interactive docs available at `/d
 | `/communities/{id}/join`                 | POST   | Yes  | Join a community                   |
 | `/communities/{id}/leave`                | POST   | Yes  | Leave a community (409 for the last admin) |
 | `/communities/{id}/members/{user_id}/promote` | POST | Yes | Make a member an admin (community admin only) |
-| `/communities/{id}/members`              | GET    | No   | List community members             |
+| `/communities/{id}/members`              | GET    | Yes  | List community members (members and platform admins only; others get 403) |
 | `/communities/my`                        | GET    | Yes  | List your communities              |
 | `/communities/{id}/merge`                | POST   | Yes  | Merge into another (admin of both, or platform admin) |
 | `/communities/{id}/merge-suggestions`    | GET    | Yes  | Auto-suggest merge candidates      |
@@ -92,7 +92,7 @@ Full reference for the NeighbourGood REST API. Interactive docs available at `/d
 
 | Endpoint       | Method | Auth | Description               |
 | -------------- | ------ | ---- | ------------------------- |
-| `/activity`    | GET    | No   | Community activity feed   |
+| `/activity`    | GET    | Yes  | Activity feed of your communities (members only; `community_id` of a community you are not in gives 403) |
 | `/activity/my` | GET    | Yes  | Your own activity history |
 
 ## Invites

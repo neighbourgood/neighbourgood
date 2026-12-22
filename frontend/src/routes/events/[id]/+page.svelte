@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { t } from 'svelte-i18n';
-	import { api } from '$lib/api';
-	import { isLoggedIn } from '$lib/stores/auth';
-	import LoadingSpinner from '$lib/components/LoadingSpinner.svelte';
-	import ErrorMessage from '$lib/components/ErrorMessage.svelte';
-	import type { CommunityEvent } from '$lib/types';
-	import Icon from '$lib/components/Icon.svelte';
-	import { EVENT_CATEGORY_ICON } from '$lib/icons';
+	import { api } from '#lib/api.ts';
+	import { isLoggedIn } from '#lib/stores/auth.ts';
+	import LoadingSpinner from '#lib/components/LoadingSpinner.svelte';
+	import ErrorMessage from '#lib/components/ErrorMessage.svelte';
+	import type { CommunityEvent } from '#lib/types.ts';
+	import Icon from '#lib/components/Icon.svelte';
+	import { EVENT_CATEGORY_ICON } from '#lib/icons.ts';
 
 	let event = $state<CommunityEvent | null>(null);
 	let loading = $state(true);
@@ -17,7 +17,7 @@
 	let rsvpError = $state('');
 	let rsvpBusy = $state(false);
 
-	const eventId = $derived(parseInt($page.params.id ?? '', 10));
+	const eventId = $derived(parseInt(page.params.id ?? '', 10));
 	const isFull = $derived(
 		!!event &&
 			!event.is_attending &&

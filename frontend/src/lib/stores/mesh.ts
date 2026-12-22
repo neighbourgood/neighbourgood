@@ -16,7 +16,7 @@ import {
 	onMessage,
 	onDisconnect,
 	getDeviceName
-} from '$lib/bluetooth/connection';
+} from '#lib/bluetooth/connection.ts';
 import {
 	encodeNGMessage,
 	decodeNGMessageWithTTL,
@@ -31,11 +31,11 @@ import {
 	type MeshVoteData,
 	type MeshResourceData,
 	type MeshCheckinData
-} from '$lib/bluetooth/protocol';
-import { api } from '$lib/api';
-import { user } from '$lib/stores/auth';
-import type { MeshSyncResult } from '$lib/types';
-import { putMessage, deleteMessages, loadMessages, clearMessages } from '$lib/mesh-db';
+} from '#lib/bluetooth/protocol.ts';
+import { api } from '#lib/api.ts';
+import { user } from '#lib/stores/auth.ts';
+import type { MeshSyncResult } from '#lib/types.ts';
+import { putMessage, deleteMessages, loadMessages, clearMessages } from '#lib/mesh-db.ts';
 import {
 	saveOfflineTicket,
 	addCommentToTicket,
@@ -43,8 +43,8 @@ import {
 	clearOfflineTickets,
 	type OfflineTicket,
 	type OfflineTicketComment
-} from '$lib/mesh-triage-db';
-import { signMeshMessage } from '$lib/mesh-keys';
+} from '#lib/mesh-triage-db.ts';
+import { signMeshMessage } from '#lib/mesh-keys.ts';
 
 export type MeshStatus = 'disconnected' | 'scanning' | 'connecting' | 'connected' | 'reconnecting';
 

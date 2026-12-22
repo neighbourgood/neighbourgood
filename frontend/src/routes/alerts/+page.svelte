@@ -2,10 +2,10 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { t } from 'svelte-i18n';
-	import Icon from '$lib/components/Icon.svelte';
-	import { api } from '$lib/api';
-	import { isLoggedIn } from '$lib/stores/auth';
-	import type { RedSkyAlertInfo } from '$lib/types';
+	import Icon from '#lib/components/Icon.svelte';
+	import { api } from '#lib/api.ts';
+	import { isLoggedIn } from '#lib/stores/auth.ts';
+	import type { RedSkyAlertInfo } from '#lib/types.ts';
 
 	let alerts = $state<RedSkyAlertInfo[]>([]);
 	let showInactive = $state(false);

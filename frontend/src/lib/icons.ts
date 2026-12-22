@@ -1,4 +1,4 @@
-import type { IconName } from '$lib/components/Icon.svelte';
+import type { IconName } from '#lib/components/Icon.svelte';
 
 /** Category -> icon lookups shared by the list and detail pages. */
 

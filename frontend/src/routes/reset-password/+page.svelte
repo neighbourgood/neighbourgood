@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { page } from '$app/stores';
-	import { api } from '$lib/api';
+	import { page } from '$app/state';
+	import { api } from '#lib/api.ts';
 	import { t } from 'svelte-i18n';
 
 	// The emailed link is /reset-password?token=...
-	const resetToken = $derived($page.url.searchParams.get('token') ?? '');
+	const resetToken = $derived(page.url.searchParams.get('token') ?? '');
 
 	let password = $state('');
 	let confirm = $state('');

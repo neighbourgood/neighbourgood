@@ -4,7 +4,7 @@
  * this hook forwards requests to the backend service.
  */
 
-import type { Handle } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 
 const API_BACKEND = process.env.API_BACKEND || 'http://localhost:8300';
 

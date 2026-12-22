@@ -1,19 +1,19 @@
 <script lang="ts">
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { api } from '$lib/api';
-	import { isLoggedIn, user } from '$lib/stores/auth';
-	import { isOnline } from '$lib/stores/offline';
-	import { bandwidth, refreshPlatformMode } from '$lib/stores/theme';
-	import type { ActivityOut, ActivityList, CommunityOut, CrisisStatus, EmergencyTicket as TicketOut, TicketList, CommunityMember as MemberOut, MergeSuggestion, InviteOut, Resource as ResourceItem } from '$lib/types';
-	import CrisisModePanel from '$lib/components/community/CrisisModePanel.svelte';
-	import MembersList from '$lib/components/community/MembersList.svelte';
-	import InviteLinks from '$lib/components/community/InviteLinks.svelte';
-	import WhatsAppGroupPanel from '$lib/components/community/WhatsAppGroupPanel.svelte';
+	import { api } from '#lib/api.ts';
+	import { isLoggedIn, user } from '#lib/stores/auth.ts';
+	import { isOnline } from '#lib/stores/offline.ts';
+	import { bandwidth, refreshPlatformMode } from '#lib/stores/theme.ts';
+	import type { ActivityOut, ActivityList, CommunityOut, CrisisStatus, EmergencyTicket as TicketOut, TicketList, CommunityMember as MemberOut, MergeSuggestion, InviteOut, Resource as ResourceItem } from '#lib/types.ts';
+	import CrisisModePanel from '#lib/components/community/CrisisModePanel.svelte';
+	import MembersList from '#lib/components/community/MembersList.svelte';
+	import InviteLinks from '#lib/components/community/InviteLinks.svelte';
+	import WhatsAppGroupPanel from '#lib/components/community/WhatsAppGroupPanel.svelte';
 	import { t } from 'svelte-i18n';
-	import Icon from '$lib/components/Icon.svelte';
-	import { RESOURCE_CATEGORY_ICON } from '$lib/icons';
+	import Icon from '#lib/components/Icon.svelte';
+	import { RESOURCE_CATEGORY_ICON } from '#lib/icons.ts';
 
 	let community = $state<CommunityOut | null>(null);
 	let members = $state<MemberOut[]>([]);
@@ -47,7 +47,7 @@
 	let invites = $state<InviteOut[]>([]);
 	let activities = $state<ActivityOut[]>([]);
 
-	const communityId = $derived(Number($page.params.id));
+	const communityId = $derived(Number(page.params.id));
 
 	onMount(() => loadData());
 
@@ -56,7 +56,16 @@
 		error = '';
 		try {
 			community = await api<CommunityOut>(`/communities/${communityId}`);
-			members = await api<MemberOut[]>(`/communities/${communityId}/members`);
+			// Member list and feed are members-only; guests and non-members get 403
+			// and see just the member count from the community object.
+			members = [];
+			if ($isLoggedIn) {
+				try {
+					members = await api<MemberOut[]>(`/communities/${communityId}/members`, { auth: true });
+				} catch {
+					members = [];
+				}
+			}
 
 			const resData = await api<{ items: ResourceItem[]; total: number }>(
 				`/resources?community_id=${communityId}`
@@ -112,14 +121,18 @@
 					);
 				}
 			}
-		// Load activity feed (public endpoint, no auth required)
-		try {
-			const activityData = await api<ActivityList>(
-				`/activity?community_id=${communityId}&limit=20`
-			);
-			activities = activityData.items;
-		} catch {
-			activities = [];
+		// Activity feed is members-only
+		activities = [];
+		if (isMember) {
+			try {
+				const activityData = await api<ActivityList>(
+					`/activity?community_id=${communityId}&limit=20`,
+					{ auth: true }
+				);
+				activities = activityData.items;
+			} catch {
+				activities = [];
+			}
 		}
 		} catch (err) {
 			error = err instanceof Error ? err.message : $t('common.load_failed');
@@ -387,7 +400,9 @@
 		<!-- Tab navigation -->
 		<div class="community-tabs">
 			<button class="community-tab" class:active={activeTab === 'overview'} aria-current={activeTab === 'overview' ? 'true' : undefined} onclick={() => activeTab = 'overview'}>{$t('communities.tab_overview')}</button>
+			{#if members.length > 0}
 			<button class="community-tab" class:active={activeTab === 'members'} aria-current={activeTab === 'members' ? 'true' : undefined} onclick={() => activeTab = 'members'}>{$t('communities.tab_members', { values: { count: members.length } })}</button>
+			{/if}
 			<button class="community-tab" class:active={activeTab === 'resources'} aria-current={activeTab === 'resources' ? 'true' : undefined} onclick={() => activeTab = 'resources'}>{$t('communities.tab_resources', { values: { count: resourceTotal } })}</button>
 			{#if isMember}
 				<button class="community-tab" class:active={activeTab === 'emergency'} aria-current={activeTab === 'emergency' ? 'true' : undefined} onclick={() => activeTab = 'emergency'}>{$t('nav.emergency')} {ticketTotal > 0 ? `(${ticketTotal})` : ''}</button>
@@ -516,7 +531,7 @@
 			</section>
 		{/if}
 
-		{#if activeTab === 'members'}
+		{#if activeTab === 'members' && members.length > 0}
 		<MembersList
 			{members}
 			{isAdmin}

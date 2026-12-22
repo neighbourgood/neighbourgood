@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { isLoggedIn } from '$lib/stores/auth';
-	import { isOnline } from '$lib/stores/offline';
+	import { isLoggedIn } from '#lib/stores/auth.ts';
+	import { isOnline } from '#lib/stores/offline.ts';
 	import { t } from 'svelte-i18n';
-	import Icon from '$lib/components/Icon.svelte';
-	import { loadOfflineTickets, type OfflineTicket } from '$lib/mesh-triage-db';
-	import { meshEnabled, MESH_COMMUNITY_KEY } from '$lib/stores/mesh-settings';
+	import Icon from '#lib/components/Icon.svelte';
+	import { loadOfflineTickets, type OfflineTicket } from '#lib/mesh-triage-db.ts';
+	import { meshEnabled, MESH_COMMUNITY_KEY } from '#lib/stores/mesh-settings.ts';
 
 	let tickets = $state<OfflineTicket[]>([]);
 	let loading = $state(true);

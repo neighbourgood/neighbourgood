@@ -2,17 +2,17 @@
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import { t } from 'svelte-i18n';
-	import { api } from '$lib/api';
-	import { isLoggedIn } from '$lib/stores/auth';
-	import { bandwidth } from '$lib/stores/theme';
-	import { isOnline } from '$lib/stores/offline';
-	import Icon from '$lib/components/Icon.svelte';
-	import ExpandableItem from '$lib/components/ExpandableItem.svelte';
-	import { page } from '$app/stores';
-	import { user } from '$lib/stores/auth';
-	import { RESOURCE_CATEGORY_ICON, TRUST_BADGE_ICON } from '$lib/icons';
+	import { api } from '#lib/api.ts';
+	import { isLoggedIn } from '#lib/stores/auth.ts';
+	import { bandwidth } from '#lib/stores/theme.ts';
+	import { isOnline } from '#lib/stores/offline.ts';
+	import Icon from '#lib/components/Icon.svelte';
+	import ExpandableItem from '#lib/components/ExpandableItem.svelte';
+	import { page } from '$app/state';
+	import { user } from '#lib/stores/auth.ts';
+	import { RESOURCE_CATEGORY_ICON, TRUST_BADGE_ICON } from '#lib/icons.ts';
 
-	import type { Resource } from '$lib/types';
+	import type { Resource } from '#lib/types.ts';
 
 	interface MyCommunity {
 		id: number;
@@ -136,7 +136,7 @@
 
 	onMount(async () => {
 		// The dashboard's "Share something" links here with ?new=1
-		if ($page.url.searchParams.get('new') === '1' && $isLoggedIn) showCreateForm = true;
+		if (page.url.searchParams.get('new') === '1' && $isLoggedIn) showCreateForm = true;
 		if ($isLoggedIn) {
 			await loadMyCommunities();
 		} else {

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { InviteOut } from '$lib/types';
+  import type { InviteOut } from '#lib/types.ts';
   import { t } from 'svelte-i18n';
-  import Icon from '$lib/components/Icon.svelte';
+  import Icon from '#lib/components/Icon.svelte';
 
   let {
     communityId,
@@ -13,7 +13,7 @@
     onrefresh: () => void;
   } = $props();
 
-  import { api } from '$lib/api';
+  import { api } from '#lib/api.ts';
 
   let showForm = $state(false);
   let maxUses = $state('');

@@ -3,7 +3,8 @@
 /// <reference lib="esnext" />
 /// <reference lib="webworker" />
 
-import { build, files, version } from '$service-worker';
+import { immutable, assets } from '$app/manifest';
+import { version } from '$app/env';
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -13,7 +14,8 @@ const STATIC_CACHE = `ng-static-${version}`;
 const API_CACHE = 'ng-api-v1';
 
 // All SvelteKit build chunks + everything in /static
-const PRECACHE_ASSETS = [...build, ...files];
+// $app/manifest paths are relative to the base path; the app is served from the root.
+const PRECACHE_ASSETS = [...immutable, ...assets].map((asset) => `/${asset.path}`);
 
 // ── Install: precache all static + build assets ──────────────────────────────
 
@@ -214,14 +216,15 @@ self.addEventListener('message', (event) => {
 	}
 });
 
-self.addEventListener('sync', (event: ExtendableEvent) => {
+// 'sync' is missing from the standard webworker lib typings, hence the cast.
+self.addEventListener('sync', ((event: ExtendableEvent) => {
 	const tag = (event as any).tag;
 	if (tag === 'ng-flush-queue') {
 		event.waitUntil(flushOfflineQueue());
 	} else if (tag === 'ng-mesh-sync') {
 		event.waitUntil(flushMeshQueue());
 	}
-});
+}) as EventListener);
 
 /** Ask open tabs to do the work instead; returns false when no tab is open. */
 async function delegateToClient(type: string): Promise<boolean> {

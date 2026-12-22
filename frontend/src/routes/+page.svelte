@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { isLoggedIn } from '$lib/stores/auth';
-	import { bandwidth, platformMode } from '$lib/stores/theme';
+	import { isLoggedIn } from '#lib/stores/auth.ts';
+	import { bandwidth, platformMode } from '#lib/stores/theme.ts';
 	import { t } from 'svelte-i18n';
-	import { api } from '$lib/api';
-	import MeshBackground from '$lib/components/MeshBackground.svelte';
-	import Icon from '$lib/components/Icon.svelte';
+	import { api } from '#lib/api.ts';
+	import MeshBackground from '#lib/components/MeshBackground.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 
 	interface PlatformStatus {
 		status: string;

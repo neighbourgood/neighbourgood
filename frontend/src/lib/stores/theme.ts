@@ -4,8 +4,8 @@
  */
 
 import { writable, get } from 'svelte/store';
-import { api } from '$lib/api';
-import { token } from '$lib/stores/auth';
+import { api } from '#lib/api.ts';
+import { token } from '#lib/stores/auth.ts';
 
 function getInitialTheme(): 'light' | 'dark' {
 	if (typeof localStorage === 'undefined') return 'light';

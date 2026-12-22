@@ -1,8 +1,22 @@
+import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-	plugins: [sveltekit()],
+	plugins: [
+		sveltekit({
+			adapter: adapter(),
+			// Disable SvelteKit's built-in CSRF origin check ('*' trusts every origin,
+			// the 3.x spelling of the former `checkOrigin: false`).
+			// This app authenticates via JWT in the Authorization header, not cookies,
+			// so cross-site form submissions cannot carry valid credentials.
+			// The check incorrectly blocks multipart/form-data uploads when browsers
+			// omit the Origin header for same-origin fetches in production.
+			csrf: {
+				trustedOrigins: ['*']
+			}
+		})
+	],
 	server: {
 		proxy: {
 			'/api': {

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { api } from '$lib/api';
+	import { api } from '#lib/api.ts';
 	import { t } from 'svelte-i18n';
 
 	let email = $state('');

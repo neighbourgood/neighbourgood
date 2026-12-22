@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { t } from 'svelte-i18n';
-	import { api } from '$lib/api';
-	import { isLoggedIn, user } from '$lib/stores/auth';
-	import { isOnline } from '$lib/stores/offline';
-	import type { UserInfo, Conversation } from '$lib/types';
-	import Icon from '$lib/components/Icon.svelte';
+	import { api } from '#lib/api.ts';
+	import { isLoggedIn, user } from '#lib/stores/auth.ts';
+	import { isOnline } from '#lib/stores/offline.ts';
+	import type { UserInfo, Conversation } from '#lib/types.ts';
+	import Icon from '#lib/components/Icon.svelte';
 
-	// Extended locally to include skill_id which the backend returns but $lib/types.MessageOut omits
+	// Extended locally to include skill_id which the backend returns but #lib/types.MessageOut omits
 	interface Message {
 		id: number;
 		sender_id: number;
@@ -223,8 +223,8 @@
 			return;
 		}
 		await loadConversations();
-		const partnerId = $page.url.searchParams.get('partner');
-		const skillParam = $page.url.searchParams.get('skill');
+		const partnerId = page.url.searchParams.get('partner');
+		const skillParam = page.url.searchParams.get('skill');
 
 		// Pre-load skill context when navigating from a skill page
 		if (skillParam) {
@@ -635,7 +635,7 @@
 		padding: 0.4rem 1rem;
 		font-size: 0.82rem;
 		color: var(--color-success);
-		background: var(--color-success-bg, rgba(34, 197, 94, 0.1));
+		background: var(--color-success-bg);
 		text-align: center;
 	}
 

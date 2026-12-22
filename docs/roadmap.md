@@ -41,7 +41,7 @@ Where NeighbourGood stands (v2.11.1, November 2026) and what is still open. The 
 - [ ] Content Security Policy tuned per route
 - [ ] Field-level encryption for sensitive data (email, messages)
 - [ ] Automated, encrypted database backups
-- [ ] Continuous integration: run the test suites and dependency vulnerability scanning (`pip-audit`, `npm audit`) on every pull request
+- [x] Continuous integration: test suites, type and i18n checks, build and dependency vulnerability scanning (`pip-audit`, `npm audit`) on every pull request (`.github/workflows/ci.yml`, since 2.12.0)
 - [ ] Container image scanning and hardening
 - [ ] Network segmentation between backend and database
 - [ ] TLS automation guide (Let's Encrypt) and secrets management

@@ -1,13 +1,14 @@
 <script lang="ts">
-	import { page } from '$app/stores';
-	import { browser } from '$app/environment';
+	import { page } from '$app/state';
+	import { toStore } from 'svelte/store';
+	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
-	import { api } from '$lib/api';
-	import { isLoggedIn, user } from '$lib/stores/auth';
+	import { api } from '#lib/api.ts';
+	import { isLoggedIn, user } from '#lib/stores/auth.ts';
 	import { t as _ } from 'svelte-i18n';
-	import type { TrustSummary, ReviewOut } from '$lib/types';
-	import Icon from '$lib/components/Icon.svelte';
-	import { TRUST_BADGE_ICON, REPUTATION_LEVEL_ICON } from '$lib/icons';
+	import type { TrustSummary, ReviewOut } from '#lib/types.ts';
+	import Icon from '#lib/components/Icon.svelte';
+	import { TRUST_BADGE_ICON, REPUTATION_LEVEL_ICON } from '#lib/icons.ts';
 
 	let trust: TrustSummary | null = null;
 	let reviews: ReviewOut[] = [];
@@ -19,7 +20,9 @@
 	let loadingMore = false;
 	const PAGE_SIZE = 5;
 
-	$: userId = Number($page.params.id);
+	// $: only tracks stores in this legacy-mode component, so expose the param as one.
+	const profileId = toStore(() => page.params.id);
+	$: userId = Number($profileId);
 
 	const BADGE_COLORS: Record<string, string> = {
 		reliable_borrower: 'var(--color-success)',

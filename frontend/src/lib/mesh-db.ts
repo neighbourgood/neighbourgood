@@ -3,7 +3,7 @@
  * No external dependencies — uses raw IndexedDB API.
  */
 
-import type { NGMeshMessage } from '$lib/bluetooth/protocol';
+import type { NGMeshMessage } from '#lib/bluetooth/protocol.ts';
 
 const DB_NAME = 'ng-mesh';
 const STORE_NAME = 'messages';

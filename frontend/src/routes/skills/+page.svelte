@@ -2,15 +2,15 @@
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import { t } from 'svelte-i18n';
-	import { api } from '$lib/api';
-	import { isLoggedIn } from '$lib/stores/auth';
-	import { isOnline } from '$lib/stores/offline';
-	import Icon from '$lib/components/Icon.svelte';
-	import ExpandableItem from '$lib/components/ExpandableItem.svelte';
-	import { user } from '$lib/stores/auth';
-	import { SKILL_CATEGORY_ICON, TRUST_BADGE_ICON } from '$lib/icons';
+	import { api } from '#lib/api.ts';
+	import { isLoggedIn } from '#lib/stores/auth.ts';
+	import { isOnline } from '#lib/stores/offline.ts';
+	import Icon from '#lib/components/Icon.svelte';
+	import ExpandableItem from '#lib/components/ExpandableItem.svelte';
+	import { user } from '#lib/stores/auth.ts';
+	import { SKILL_CATEGORY_ICON, TRUST_BADGE_ICON } from '#lib/icons.ts';
 
-	import type { OwnerTrust } from '$lib/types';
+	import type { OwnerTrust } from '#lib/types.ts';
 
 	interface SkillOwner {
 		id: number;

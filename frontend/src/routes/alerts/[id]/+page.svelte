@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { t } from 'svelte-i18n';
-	import Icon from '$lib/components/Icon.svelte';
-	import { api } from '$lib/api';
-	import { isLoggedIn } from '$lib/stores/auth';
-	import type { RedSkyAlertInfo } from '$lib/types';
+	import Icon from '#lib/components/Icon.svelte';
+	import { api } from '#lib/api.ts';
+	import { isLoggedIn } from '#lib/stores/auth.ts';
+	import type { RedSkyAlertInfo } from '#lib/types.ts';
 
 	let alert = $state<RedSkyAlertInfo | null>(null);
 	let loading = $state(true);
@@ -18,7 +18,7 @@
 			return;
 		}
 		try {
-			alert = await api<RedSkyAlertInfo>(`/federation/alerts/${encodeURIComponent($page.params.id ?? '')}`, {
+			alert = await api<RedSkyAlertInfo>(`/federation/alerts/${encodeURIComponent(page.params.id ?? '')}`, {
 				auth: true
 			});
 		} catch (e) {

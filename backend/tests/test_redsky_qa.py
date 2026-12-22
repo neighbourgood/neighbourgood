@@ -136,10 +136,10 @@ def test_crisis_payloads_do_not_leak_email(client, auth_headers, community_id):
     assert "email" not in vote["user"]
 
 
-def test_public_member_list_and_community_do_not_leak_email(
+def test_member_list_and_community_do_not_leak_email(
     client, auth_headers, community_id
 ):
-    members = client.get(f"/communities/{community_id}/members").json()
+    members = client.get(f"/communities/{community_id}/members", headers=auth_headers).json()
     assert members and all("email" not in m["user"] for m in members)
     assert all("telegram_chat_id" not in m["user"] for m in members)
     community = client.get(f"/communities/{community_id}").json()

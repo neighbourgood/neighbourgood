@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { CrisisStatus } from '$lib/types';
+  import type { CrisisStatus } from '#lib/types.ts';
   import { t } from 'svelte-i18n';
 
   let {

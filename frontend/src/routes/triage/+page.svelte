@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { isLoggedIn, user, token } from '$lib/stores/auth';
-	import { api } from '$lib/api';
-	import { isOnline, queueCount, enqueueRequest, newClientId } from '$lib/stores/offline';
+	import { isLoggedIn, user, token } from '#lib/stores/auth.ts';
+	import { api } from '#lib/api.ts';
+	import { isOnline, queueCount, enqueueRequest, newClientId } from '#lib/stores/offline.ts';
 	import { get } from 'svelte/store';
 	import {
 		meshStatus,
@@ -16,12 +16,12 @@
 		broadcastEmergencyTicket,
 		syncMeshMessagesToServer,
 		getMeshMessages
-	} from '$lib/stores/mesh';
-	import { isBluetoothSupported } from '$lib/bluetooth/connection';
-	import { meshEnabled } from '$lib/stores/mesh-settings';
-	import type { CommunityOut, NGMeshMessage } from '$lib/types';
+	} from '#lib/stores/mesh.ts';
+	import { isBluetoothSupported } from '#lib/bluetooth/connection.ts';
+	import { meshEnabled } from '#lib/stores/mesh-settings.ts';
+	import type { CommunityOut, NGMeshMessage } from '#lib/types.ts';
 	import { t, locale } from 'svelte-i18n';
-	import Icon from '$lib/components/Icon.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 
 	interface Ticket {
 		id: number;
