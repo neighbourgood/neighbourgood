@@ -9,6 +9,7 @@ import hmac
 import html
 import json
 import logging
+import re
 from datetime import datetime, timezone
 
 import httpx
@@ -52,14 +53,6 @@ def _format_personal(event_type: str, payload: dict) -> str | None:
     if event_type == "crisis.mode_changed":
         community = _e(payload.get("community_name", "Your community"))
         return f"<b>{community}</b> is now in Red Sky (crisis) mode."
-    if event_type == "ticket.created":
-        label = "Emergency ping" if payload.get("ticket_type") == "emergency_ping" else "Urgent request"
-        link = f"{settings.frontend_url.rstrip('/')}/triage/{payload['ticket_id']}" if payload.get("ticket_id") else ""
-        return (
-            f"{label} in <b>{_e(payload.get('community_name', 'your community'))}</b> "
-            f"[{_e(str(payload.get('urgency', '?')).upper())}]: <b>{_e(payload.get('title', '?'))}</b>"
-            + (f"\n{_e(link)}" if link else "")
-        )
     return None
 
 
@@ -81,22 +74,33 @@ def urgent_ticket_recipients(
     return sorted({r[0] for r in rows if r[0] != author_id})
 
 
+def _urgent_ticket_text(locale: str, payload: dict) -> str:
+    """The leader alert in the recipient's language, with the title between asterisks."""
+    from app.services.chat_commands import app_url, plain
+    from app.services.chat_i18n import t
+
+    return t(
+        locale, "ticket_urgent_dm",
+        urgency=t(locale, f"urgency.{payload.get('urgency', 'high')}"),
+        title=plain(payload.get("title", "")),
+        community=plain(payload.get("community_name", "")),
+        url=app_url(f"/triage/{payload['ticket_id']}" if payload.get("ticket_id") else "/triage"),
+    )
+
+
 def _email_urgent_ticket(db, user_ids: list[int], payload: dict) -> None:
     from app.models.user import User
+    from app.services.chat_commands import plain
+    from app.services.chat_i18n import t
     from app.services.notifications import send_email
 
-    link = f"{settings.frontend_url.rstrip('/')}/triage/{payload['ticket_id']}" if payload.get("ticket_id") else settings.frontend_url
-    kind = "Emergency ping" if payload.get("ticket_type") == "emergency_ping" else "Urgent request"
-    community = payload.get("community_name", "your community")
     for u in db.query(User).filter(User.id.in_(user_ids), User.is_active == True).all():  # noqa: E712
         try:
+            urgency = t(u.language_code, f"urgency.{payload.get('urgency', 'high')}")
             send_email(
                 to=u.email,
-                subject=f"{kind} in {community}: {payload.get('title', '')} – NeighbourGood",
-                body_text=(
-                    f"{kind} ({str(payload.get('urgency', '')).upper()}) in {community}:\n"
-                    f"{payload.get('title', '')}\n\nOpen it: {link}\n"
-                ),
+                subject=f"{urgency}: {plain(payload.get('title', ''))} – {plain(payload.get('community_name', ''))} – NeighbourGood",
+                body_text=_urgent_ticket_text(u.language_code, payload).replace("*", "") + "\n",
             )
         except Exception as exc:  # noqa: BLE001
             logger.warning("Urgent ticket email error: %s", exc)
@@ -254,14 +258,17 @@ def _dispatch_event(
     # ── 2. Personal Telegram messages ────────────────────────────
     if tg.is_configured() and user_ids:
         personal_text = _format_personal(event_type, payload)
-        if personal_text:
+        if personal_text or event_type == "ticket.created":
             try:
                 users = db.query(User).filter(
                     User.id.in_(user_ids),
                     User.telegram_chat_id.isnot(None),
                 ).all()
                 for u in users:
-                    tg.send_message(u.telegram_chat_id, personal_text)
+                    text = personal_text
+                    if event_type == "ticket.created":
+                        text = re.sub(r"\*(.+?)\*", r"<b>\1</b>", _e(_urgent_ticket_text(u.language_code, payload)))
+                    tg.send_message(u.telegram_chat_id, text)
             except Exception as exc:  # noqa: BLE001
                 logger.warning("Telegram personal notify error: %s", exc)
 

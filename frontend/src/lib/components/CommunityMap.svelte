@@ -170,6 +170,10 @@
 			markers.push(
 				new maplibregl.Marker({ element: el }).setLngLat([c.longitude, c.latitude]).setPopup(popup).addTo(map)
 			);
+			// Name the marker in text: in Red Sky "your community" differs from the others by lightness only.
+			const label = isMine ? `${c.name} (${get(t)('communities.your_community_paren')})` : c.name;
+			el.title = label;
+			el.setAttribute('aria-label', label);
 		}
 
 		// Center on the user's own community once, when it has coordinates.

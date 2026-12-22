@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [2.13.0] - 2026-12-15
+## [2.13.0] - 2026-12-22
 
 Follow-ups decided after the 2.12.0 review.
 
@@ -24,12 +24,12 @@ Follow-ups decided after the 2.12.0 review.
 
 ### Added
 
-- **Leaders and admins are told personally about urgent emergencies.** An emergency ping or a request with high or critical urgency notifies every leader and admin of the community except the author, by email, Telegram and WhatsApp private message (WhatsApp in the recipient's language and under the existing rules). This covers tickets from the app, the bots and the mesh. The Telegram bot only says "Community leaders have been notified" when there is someone to notify. `ticket.created` webhooks carry `ticket_id` and `author_id`
+- **Leaders and admins are told personally about urgent emergencies.** An emergency ping or a request with high or critical urgency notifies every leader and admin of the community except the author, by email, Telegram and WhatsApp private message (all three in the recipient's language; WhatsApp under the existing rules). This covers tickets from the app, the bots and the mesh. The Telegram bot only says "Community leaders have been notified" when there is someone to notify. `ticket.created` webhooks carry `ticket_id` and `author_id`
 - **Owners can cancel an approved booking**, for example when the item broke. The borrower is notified as for other status changes; completed bookings cannot be cancelled
 
 ### Changed
 
-- **No green in Red Sky.** `--color-success` is a neutral light tone there (`#e8dcdc`), so red stays the only hue; green hex fallbacks in components removed. Blue Sky is unchanged (893 tests)
+- **No green in Red Sky.** `--color-success` is a neutral light tone there (`#e8dcdc`), so red stays the only hue; green hex fallbacks in components removed. Map markers carry the community name as a text label, with "your community" spelled out, since that marker now differs by lightness only. Blue Sky is unchanged (893 tests)
 
 ## [2.12.0] - 2026-12-15
 

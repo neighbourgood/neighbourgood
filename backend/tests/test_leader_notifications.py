@@ -105,6 +105,12 @@ def test_telegram_and_whatsapp_private_messages(client, red, mails, db, monkeypa
     assert [c for c, _ in tgs] == ["tg-leader"]
     assert [c for c, _ in was] == ["wa-leader"]
     assert "Water needed" in was[0][1] and "HOCH" in was[0][1]
+    # Telegram and email use the recipient's language too
+    assert "Notfall-Anfrage" in tgs[0][1] and "<b>Water needed</b>" in tgs[0][1] and "HOCH" in tgs[0][1]
+    by_recipient = {to: (subject, body) for to, subject, body in mails}
+    subject, body = by_recipient["leader@test.com"]
+    assert subject.startswith("HOCH: Water needed") and "Notfall-Anfrage" in body and "*" not in body
+    assert "emergency request" in by_recipient["test@example.com"][1]
 
 
 def test_failing_channel_does_not_fail_creation(client, red, monkeypatch):

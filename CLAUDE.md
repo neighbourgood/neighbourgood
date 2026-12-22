@@ -456,7 +456,6 @@ Full reference: `docs/api.md`. Interactive: `http://localhost:8300/docs`.
 - Automated encrypted database backups
 - PII anonymisation for deleted accounts
 - CSP tuning per route
-- Dependency vulnerability scanning (pip-audit in CI)
 - TLS automation (Let's Encrypt), container image scanning, secrets management (Vault)
 
 **Do not regress any Phase 4a items.** When adding new schemas, always include `max_length`. When adding new endpoints, always use `SecurityHeadersMiddleware` (already applied globally). When adding new upload handlers, apply the same magic byte + extension validation pattern.
@@ -515,7 +514,7 @@ Test files live in `backend/tests/`: one `test_<domain>.py` per router, plus cro
 
 | Version | Date | Highlights |
 |---------|------|-----------|
-| 2.13.0 | 2026-12-15 | Review follow-ups: leaders and admins notified personally (email, Telegram, WhatsApp) about pings and high/critical tickets; activity feed and member list for members only; backend port bound to 127.0.0.1 and `X-Forwarded-For` trusted only from loopback or `NG_TRUSTED_PROXIES`; owners can cancel approved bookings; Red Sky success colour neutral instead of green; API cache cleared on logout; FastAPI 0.168 / Starlette 1.x, cryptography 51, SvelteKit 3, Vite 8, TypeScript 6 with `pip-audit` and `npm audit` at 0 findings (893 tests) |
+| 2.13.0 | 2026-12-22 | Review follow-ups: leaders and admins notified personally in their language (email, Telegram, WhatsApp) about pings and high/critical tickets; activity feed and member list for members only; backend port bound to 127.0.0.1 and `X-Forwarded-For` trusted only from loopback or `NG_TRUSTED_PROXIES`; owners can cancel approved bookings; Red Sky success colour neutral instead of green; API cache cleared on logout; FastAPI 0.168 / Starlette 1.x, cryptography 51, SvelteKit 3, Vite 8, TypeScript 6 with `pip-audit` and `npm audit` at 0 findings (893 tests) |
 | 2.12.0 | 2026-12-15 | Five-area review (code, design, quality, sharing, emergency): public federation snapshot and booking calendar no longer leak personal listings or borrower details, event attendee names for members only, Telegram webhook off the event loop with escaped replies, bounded JSON buffering; mesh-synced tickets and votes now notify, open tickets always sort first, emergency page opens offline and never drops a queued request; nav no longer overflows at 769–1440 px, lists load 100 items, CI workflow for tests and checks, svelte-check at 0 errors, suite ~1 min (868 tests) |
 | 2.11.1 | 2026-11-25 | `alembic upgrade head` works on an empty SQLite/PostgreSQL database: revisions that relied on the startup `create_all()` now check with `sa.inspect()` and create missing tables where first needed (`emergency_tickets`, `mesh_synced_messages`), named FK for SQLite batch, new head `d4e5f6a7b8c9` creates `mesh_checkins` and the federation sync tables, `tests/test_migrations.py` (754 tests) |
 | 2.11.0 | 2026-11-25 | WhatsApp bot via self-hosted WAHA bridge (separate opt-in installer step, `whatsapp` Compose profile): commands in 12 languages in groups and private chats, WhatsApp-only light accounts with claim link, daily/weekly group digest + immediate Red Sky/urgent posts, paced sending; write rules moved into `services/actions.py` (752 tests) |
