@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { isLoggedIn, token, user, logout, type UserProfile } from '$lib/stores/auth';
-	import { api } from '$lib/api';
-	import type { Webhook, WhatsAppBridgeStatus, WhatsAppLinkStart } from '$lib/types';
-	import { meshEnabled } from '$lib/stores/mesh-settings';
+	import { isLoggedIn, token, user, logout, type UserProfile } from '#lib/stores/auth.ts';
+	import { api } from '#lib/api.ts';
+	import type { Webhook, WhatsAppBridgeStatus, WhatsAppLinkStart } from '#lib/types.ts';
+	import { meshEnabled } from '#lib/stores/mesh-settings.ts';
 	import { t } from 'svelte-i18n';
-	import Icon from '$lib/components/Icon.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 
 	let passwordForm = $state({
 		current_password: '',

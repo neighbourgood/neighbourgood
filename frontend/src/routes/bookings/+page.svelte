@@ -2,11 +2,11 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { t } from 'svelte-i18n';
-	import { api } from '$lib/api';
-	import { isLoggedIn, user } from '$lib/stores/auth';
-	import { statusColor, type Booking, type ReviewOut } from '$lib/types';
-	import { offlineQueue, removeFromQueue, type QueuedRequest } from '$lib/stores/offline';
-	import Icon from '$lib/components/Icon.svelte';
+	import { api } from '#lib/api.ts';
+	import { isLoggedIn, user } from '#lib/stores/auth.ts';
+	import { statusColor, type Booking, type ReviewOut } from '#lib/types.ts';
+	import { offlineQueue, removeFromQueue, type QueuedRequest } from '#lib/stores/offline.ts';
+	import Icon from '#lib/components/Icon.svelte';
 
 	let bookings: Booking[] = $state([]);
 	let total = $state(0);

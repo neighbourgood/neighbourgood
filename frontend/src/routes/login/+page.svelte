@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { api } from '$lib/api';
-	import { token, user } from '$lib/stores/auth';
-	import type { UserProfile } from '$lib/stores/auth';
-	import { hydrateLocale } from '$lib/stores/locale';
+	import { api } from '#lib/api.ts';
+	import { token, user } from '#lib/stores/auth.ts';
+	import type { UserProfile } from '#lib/stores/auth.ts';
+	import { hydrateLocale } from '#lib/stores/locale.ts';
 	import { t } from 'svelte-i18n';
 
 	let email = $state('');

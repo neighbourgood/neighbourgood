@@ -9,15 +9,15 @@
  * syncs them, the server attributes them to their real author.
  */
 
-import { api } from '$lib/api';
-import type { NGMeshMessage } from '$lib/bluetooth/protocol';
+import { api } from '#lib/api.ts';
+import type { NGMeshMessage } from '#lib/bluetooth/protocol.ts';
 import {
 	b64urlEncode,
 	computeKeyId,
 	registrationInput,
 	signBytes,
 	signFields
-} from '$lib/bluetooth/signing';
+} from '#lib/bluetooth/signing.ts';
 
 const DB_NAME = 'ng-mesh-keys';
 const STORE = 'keys';

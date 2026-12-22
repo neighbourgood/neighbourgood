@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { api } from '$lib/api';
-	import { isLoggedIn, user } from '$lib/stores/auth';
+	import { api } from '#lib/api.ts';
+	import { isLoggedIn, user } from '#lib/stores/auth.ts';
 	import { t } from 'svelte-i18n';
-	import CommunityMap from '$lib/components/CommunityMap.svelte';
-	import Icon from '$lib/components/Icon.svelte';
-	import type { KnownInstance, MapCommunity, RedSkyAlertInfo } from '$lib/types';
+	import CommunityMap from '#lib/components/CommunityMap.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import type { KnownInstance, MapCommunity, RedSkyAlertInfo } from '#lib/types.ts';
 
 	interface MyCommunity {
 		id: number;

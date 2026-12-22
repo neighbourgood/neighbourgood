@@ -7,9 +7,9 @@
  * the next user neither sees nor syncs the previous user's data.
  */
 
-import { clearAllMeshData } from '$lib/stores/mesh';
-import { clearApiCache } from '$lib/api-cache';
-import { clearOfflineQueue } from '$lib/stores/offline';
+import { clearAllMeshData } from '#lib/stores/mesh.ts';
+import { clearApiCache } from '#lib/api-cache.ts';
+import { clearOfflineQueue } from '#lib/stores/offline.ts';
 
 const OWNER_KEY = 'ng_local_data_owner';
 

@@ -1,13 +1,13 @@
 <script lang="ts">
-	import Icon from '$lib/components/Icon.svelte';
-	import { SKILL_CATEGORY_ICON, TRUST_BADGE_ICON } from '$lib/icons';
+	import Icon from '#lib/components/Icon.svelte';
+	import { SKILL_CATEGORY_ICON, TRUST_BADGE_ICON } from '#lib/icons.ts';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { api } from '$lib/api';
-	import { isLoggedIn, user } from '$lib/stores/auth';
+	import { api } from '#lib/api.ts';
+	import { isLoggedIn, user } from '#lib/stores/auth.ts';
 	import { goto } from '$app/navigation';
 	import { t as _ } from 'svelte-i18n';
-	import type { OwnerTrust, ReviewOut } from '$lib/types';
+	import type { OwnerTrust, ReviewOut } from '#lib/types.ts';
 
 	interface SkillOwner {
 		id: number;

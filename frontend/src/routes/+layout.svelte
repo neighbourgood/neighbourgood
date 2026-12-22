@@ -1,21 +1,21 @@
 <script lang="ts">
 	import '../app.css';
 	import { onMount } from 'svelte';
-	import { isLoggedIn, user, token, logout, syncTokenFromStorage } from '$lib/stores/auth';
-	import type { UserProfile } from '$lib/stores/auth';
-	import { theme, toggleTheme, bandwidth, toggleBandwidth, platformMode, refreshPlatformMode, crisisContext } from '$lib/stores/theme';
+	import { isLoggedIn, user, token, logout, syncTokenFromStorage } from '#lib/stores/auth.ts';
+	import type { UserProfile } from '#lib/stores/auth.ts';
+	import { theme, toggleTheme, bandwidth, toggleBandwidth, platformMode, refreshPlatformMode, crisisContext } from '#lib/stores/theme.ts';
 	import { page } from '$app/state';
 	import { afterNavigate } from '$app/navigation';
-	import { api } from '$lib/api';
+	import { api } from '#lib/api.ts';
 	import { t } from 'svelte-i18n';
 	import { get } from 'svelte/store';
-	import { AVAILABLE_LOCALES } from '$lib/i18n';
-	import { setLocale, hydrateLocale, currentLocale } from '$lib/stores/locale';
-	import { isOnline, queueCount, flushQueue, initOfflineTracking, reconcileWithServiceWorker, replayFailures, dismissReplayFailures } from '$lib/stores/offline';
-	import { removeMeshMessages, getMeshMessages, restoreMeshMessages, syncMeshMessagesToServer } from '$lib/stores/mesh';
-	import { meshEnabled } from '$lib/stores/mesh-settings';
-	import { ensureMeshKeyRegistered } from '$lib/mesh-keys';
-	import { claimLocalData } from '$lib/local-data';
+	import { AVAILABLE_LOCALES } from '#lib/i18n/index.ts';
+	import { setLocale, hydrateLocale, currentLocale } from '#lib/stores/locale.ts';
+	import { isOnline, queueCount, flushQueue, initOfflineTracking, reconcileWithServiceWorker, replayFailures, dismissReplayFailures } from '#lib/stores/offline.ts';
+	import { removeMeshMessages, getMeshMessages, restoreMeshMessages, syncMeshMessagesToServer } from '#lib/stores/mesh.ts';
+	import { meshEnabled } from '#lib/stores/mesh-settings.ts';
+	import { ensureMeshKeyRegistered } from '#lib/mesh-keys.ts';
+	import { claimLocalData } from '#lib/local-data.ts';
 
 	// svelte-i18n is initialised (and its dictionary awaited) in +layout.ts
 	// so the first SSR render never races the locale loader.

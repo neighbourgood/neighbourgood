@@ -2,15 +2,15 @@
  * Locale store — manages the active language and RTL state.
  *
  * Consumers:
- *   import { setLocale, isRTL, currentLocale } from '$lib/stores/locale';
+ *   import { setLocale, isRTL, currentLocale } from '#lib/stores/locale.ts';
  */
 
 import { derived, get } from 'svelte/store';
 import { locale } from 'svelte-i18n';
 import { browser } from '$app/env';
-import { RTL_LOCALES, resolveLocale, AVAILABLE_LOCALES } from '$lib/i18n';
-import { api } from '$lib/api';
-import { isLoggedIn } from '$lib/stores/auth';
+import { RTL_LOCALES, resolveLocale, AVAILABLE_LOCALES } from '#lib/i18n/index.ts';
+import { api } from '#lib/api.ts';
+import { isLoggedIn } from '#lib/stores/auth.ts';
 
 export { AVAILABLE_LOCALES };
 

@@ -19,6 +19,6 @@ test('swallows cache errors', async () => {
 
 test('cache name matches the service worker', async () => {
 	const { readFileSync } = await import('node:fs');
-	const sw = readFileSync(new URL('../src/service-worker.ts', import.meta.url), 'utf8');
+	const sw = readFileSync(new URL('../src/service-worker/index.ts', import.meta.url), 'utf8');
 	assert.match(sw, new RegExp(`API_CACHE = '${API_CACHE_NAME}'`));
 });

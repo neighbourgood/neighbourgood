@@ -2,8 +2,8 @@
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import { t } from 'svelte-i18n';
-	import { theme } from '$lib/stores/theme';
-	import type { MapCommunity } from '$lib/types';
+	import { theme } from '#lib/stores/theme.ts';
+	import type { MapCommunity } from '#lib/types.ts';
 
 	let {
 		communities = [],

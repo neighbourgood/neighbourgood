@@ -115,7 +115,7 @@ neighbourgood/
 │   │   ├── routes/          # SvelteKit pages
 │   │   ├── lib/             # API client, stores, components, i18n (12 locales)
 │   │   ├── app.css          # Global styles and Blue/Red Sky themes
-│   │   └── service-worker.ts
+│   │   └── service-worker/index.ts
 │   └── static/              # Static assets and PWA manifest
 ├── brand/                   # Logo, marks, wordmarks, app icons
 ├── docs/                    # Documentation (you are here)

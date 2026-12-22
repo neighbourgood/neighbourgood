@@ -6,8 +6,6 @@ export default defineConfig({
 	plugins: [
 		sveltekit({
 			adapter: adapter(),
-			// Kit 3 dropped the built-in $lib alias; keep it so imports stay unchanged.
-			alias: { $lib: 'src/lib' },
 			// Disable SvelteKit's built-in CSRF origin check ('*' trusts every origin,
 			// the 3.x spelling of the former `checkOrigin: false`).
 			// This app authenticates via JWT in the Authorization header, not cookies,

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api } from '$lib/api';
+	import { api } from '#lib/api.ts';
 	import { t } from 'svelte-i18n';
 
 	// The emailed link is /reset-password?token=...

@@ -4,10 +4,10 @@
   import { goto } from '$app/navigation';
   import { get } from 'svelte/store';
   import { t } from 'svelte-i18n';
-  import { api } from '$lib/api';
-  import { isLoggedIn, user } from '$lib/stores/auth';
-  import type { EmergencyTicket as Ticket } from '$lib/types';
-  import Icon from '$lib/components/Icon.svelte';
+  import { api } from '#lib/api.ts';
+  import { isLoggedIn, user } from '#lib/stores/auth.ts';
+  import type { EmergencyTicket as Ticket } from '#lib/types.ts';
+  import Icon from '#lib/components/Icon.svelte';
 
   interface Comment {
     id: number;

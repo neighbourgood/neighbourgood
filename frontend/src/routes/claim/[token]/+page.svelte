@@ -2,8 +2,8 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { api } from '$lib/api';
-	import { token } from '$lib/stores/auth';
+	import { api } from '#lib/api.ts';
+	import { token } from '#lib/stores/auth.ts';
 	import { t } from 'svelte-i18n';
 
 	// Link sent by the WhatsApp bot (command "account") to a WhatsApp-only member

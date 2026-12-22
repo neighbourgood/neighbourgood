@@ -2,8 +2,8 @@
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { api } from '$lib/api';
-	import { isLoggedIn } from '$lib/stores/auth';
+	import { api } from '#lib/api.ts';
+	import { isLoggedIn } from '#lib/stores/auth.ts';
 	import { t } from 'svelte-i18n';
 
 	interface RedeemResult {

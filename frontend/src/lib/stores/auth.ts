@@ -5,7 +5,7 @@
 
 import { writable, derived } from 'svelte/store';
 import { browser } from '$app/env';
-import { clearApiCache } from '$lib/api-cache';
+import { clearApiCache } from '#lib/api-cache.ts';
 
 export interface UserProfile {
 	id: number;
@@ -76,7 +76,7 @@ export async function logout(options: { keepOfflineData?: boolean } = {}): Promi
 	if (browser) await clearApiCache();
 	if (!options.keepOfflineData && browser) {
 		try {
-			const { clearLocalUserData } = await import('$lib/local-data');
+			const { clearLocalUserData } = await import('#lib/local-data.ts');
 			await clearLocalUserData();
 		} catch {
 			// best effort

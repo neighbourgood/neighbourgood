@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from 'svelte-i18n';
-  import type { CommunityMember, UserInfo } from '$lib/types';
-  import Icon from '$lib/components/Icon.svelte';
+  import type { CommunityMember, UserInfo } from '#lib/types.ts';
+  import Icon from '#lib/components/Icon.svelte';
 
   let {
     members,

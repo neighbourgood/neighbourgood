@@ -2,15 +2,15 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { get } from 'svelte/store';
-	import { api, apiUpload } from '$lib/api';
-	import { isLoggedIn, user, token } from '$lib/stores/auth';
+	import { api, apiUpload } from '#lib/api.ts';
+	import { isLoggedIn, user, token } from '#lib/stores/auth.ts';
 	import { goto } from '$app/navigation';
-	import { statusColor, type Resource, type Booking } from '$lib/types';
-	import { bandwidth } from '$lib/stores/theme';
-	import { isOnline, enqueueRequest } from '$lib/stores/offline';
+	import { statusColor, type Resource, type Booking } from '#lib/types.ts';
+	import { bandwidth } from '#lib/stores/theme.ts';
+	import { isOnline, enqueueRequest } from '#lib/stores/offline.ts';
 	import { t } from 'svelte-i18n';
-	import Icon from '$lib/components/Icon.svelte';
-	import { TRUST_BADGE_ICON } from '$lib/icons';
+	import Icon from '#lib/components/Icon.svelte';
+	import { TRUST_BADGE_ICON } from '#lib/icons.ts';
 
 	let resource = $state<Resource | null>(null);
 	let bookings: Booking[] = $state([]);

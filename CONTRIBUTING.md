@@ -143,12 +143,12 @@ class Resource(Base):
 - Use kebab-case for CSS classes
 - Use camelCase for JavaScript variables and functions
 - Maximum line length: 100 characters
-- Use the `api()` wrapper from `$lib/api` for all fetch calls
+- Use the `api()` wrapper from `#lib/api.ts` for all fetch calls
 
 **Example:**
 ```typescript
-import { api } from '$lib/api';
-import type { Resource } from '$lib/types';
+import { api } from '#lib/api.ts';
+import type { Resource } from '#lib/types.ts';
 
 let resources: Resource[] = [];
 

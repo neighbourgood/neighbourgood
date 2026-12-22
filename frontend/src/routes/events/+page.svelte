@@ -2,12 +2,12 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { t } from 'svelte-i18n';
-	import { api } from '$lib/api';
-	import { isLoggedIn } from '$lib/stores/auth';
-	import type { CommunityEvent } from '$lib/types';
-	import Icon from '$lib/components/Icon.svelte';
-	import ExpandableItem from '$lib/components/ExpandableItem.svelte';
-	import { EVENT_CATEGORY_ICON } from '$lib/icons';
+	import { api } from '#lib/api.ts';
+	import { isLoggedIn } from '#lib/stores/auth.ts';
+	import type { CommunityEvent } from '#lib/types.ts';
+	import Icon from '#lib/components/Icon.svelte';
+	import ExpandableItem from '#lib/components/ExpandableItem.svelte';
+	import { EVENT_CATEGORY_ICON } from '#lib/icons.ts';
 
 	interface MyCommunity {
 		id: number;

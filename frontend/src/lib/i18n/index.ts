@@ -9,7 +9,7 @@
  *
  * RTL languages: Arabic, Urdu, Hebrew, Farsi.
  * When one of these is active the <html dir="rtl"> attribute is set reactively
- * via the locale store in $lib/stores/locale.ts.
+ * via the locale store in #lib/stores/locale.ts.
  */
 
 import { register, init, getLocaleFromNavigator } from 'svelte-i18n';

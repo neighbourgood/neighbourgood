@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { isLoggedIn, user } from '$lib/stores/auth';
-	import { api } from '$lib/api';
+	import { isLoggedIn, user } from '#lib/stores/auth.ts';
+	import { api } from '#lib/api.ts';
 	import { t, locale } from 'svelte-i18n';
-	import Icon from '$lib/components/Icon.svelte';
-	import ExpandableItem from '$lib/components/ExpandableItem.svelte';
-	import { RESOURCE_CATEGORY_ICON, EVENT_CATEGORY_ICON } from '$lib/icons';
+	import Icon from '#lib/components/Icon.svelte';
+	import ExpandableItem from '#lib/components/ExpandableItem.svelte';
+	import { RESOURCE_CATEGORY_ICON, EVENT_CATEGORY_ICON } from '#lib/icons.ts';
 
 	interface DashboardData {
 		resources_count: number;

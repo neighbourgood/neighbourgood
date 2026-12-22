@@ -209,7 +209,7 @@ export interface Webhook {
 
 // ── Mesh networking types (BitChat BLE gateway) ──────────────────────────────
 
-export type { NGMeshMessage, NGMeshMessageType, MeshTicketData } from '$lib/bluetooth/protocol';
+export type { NGMeshMessage, NGMeshMessageType, MeshTicketData } from '#lib/bluetooth/protocol.ts';
 
 export interface MeshVoteData {
 	vote_type: 'activate' | 'deactivate';

@@ -2,10 +2,10 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { t } from 'svelte-i18n';
-	import Icon from '$lib/components/Icon.svelte';
-	import { api } from '$lib/api';
-	import { isLoggedIn } from '$lib/stores/auth';
-	import type { FederatedSkill, KnownInstance } from '$lib/types';
+	import Icon from '#lib/components/Icon.svelte';
+	import { api } from '#lib/api.ts';
+	import { isLoggedIn } from '#lib/stores/auth.ts';
+	import type { FederatedSkill, KnownInstance } from '#lib/types.ts';
 
 	let skills = $state<FederatedSkill[]>([]);
 	let instances = $state<KnownInstance[]>([]);

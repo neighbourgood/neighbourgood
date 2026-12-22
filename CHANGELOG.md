@@ -20,7 +20,7 @@ Follow-ups decided after the 2.12.0 review.
 - **Rate limit and login lockout can no longer be bypassed with a forged `X-Forwarded-For`.** The header is honoured only when the request comes from loopback or an address in `NG_TRUSTED_PROXIES`; private addresses are no longer trusted as such
 - **Member list and activity feed are for members only.** Both were readable without login. Guests and non-members still see the member count on the community page; the feed only returns activity from the caller's own communities
 - **Cached data is removed on logout.** The service worker's API cache was keyed by URL only, so the next person on a shared device could read the previous user's tickets and messages offline. It is now emptied on logout, account deletion and when a different user logs in
-- Dependencies with known advisories upgraded: FastAPI 0.168 (Starlette 1.x), cryptography 51, pytest 9, SvelteKit 3, Vite 8, Svelte 5.61, TypeScript 6. `pip-audit` and `npm audit` report no findings. The SvelteKit advisories were only fixed in 3.x, which moved the config into `vite.config.ts` and renamed `$app/stores` to `$app/state`; requests without a token still get 403
+- Dependencies with known advisories upgraded: FastAPI 0.168 (Starlette 1.x), cryptography 51, pytest 9, SvelteKit 3, Vite 8, Svelte 5.61, TypeScript 6. `pip-audit` and `npm audit` report no findings. The SvelteKit advisories were only fixed in 3.x, which moved the config into `vite.config.ts`, renamed `$app/stores` to `$app/state`, replaced `$lib/...` with `#lib/...` subpath imports (file extension written out) and moved the service worker to `src/service-worker/index.ts` with its own tsconfig; requests without a token still get 403
 
 ### Added
 

@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { api } from '$lib/api';
-	import { isLoggedIn } from '$lib/stores/auth';
+	import { api } from '#lib/api.ts';
+	import { isLoggedIn } from '#lib/stores/auth.ts';
 	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
-	import type { CommunityOut } from '$lib/types';
-	import Icon from '$lib/components/Icon.svelte';
+	import type { CommunityOut } from '#lib/types.ts';
+	import Icon from '#lib/components/Icon.svelte';
 
 	const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 

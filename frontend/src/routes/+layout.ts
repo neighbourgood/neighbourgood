@@ -12,10 +12,10 @@
 import { get } from 'svelte/store';
 import { waitLocale } from 'svelte-i18n';
 import { browser } from '$app/env';
-import { api } from '$lib/api';
-import { setupI18n, detectInitialLocale } from '$lib/i18n';
-import { token, user } from '$lib/stores/auth';
-import type { UserProfile } from '$lib/stores/auth';
+import { api } from '#lib/api.ts';
+import { setupI18n, detectInitialLocale } from '#lib/i18n/index.ts';
+import { token, user } from '#lib/stores/auth.ts';
+import type { UserProfile } from '#lib/stores/auth.ts';
 import type { LayoutLoad } from './$types';
 
 let initialised = false;

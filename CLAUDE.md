@@ -42,7 +42,7 @@ Current test count: **893 tests** across 50 test files (plus 19 frontend `node:t
 | Migrations | Alembic 1.14 | `render_as_batch=True` for SQLite compat |
 | Auth | Custom HS256 JWT (stdlib) + bcrypt via passlib | No third-party JWT library on purpose |
 | Frontend | SvelteKit 3 + Svelte 5 + TypeScript 6 | Node adapter in Docker; static adapter option |
-| Build tool | Vite 8 | Dev proxy rewrites `/api` → backend; SvelteKit config (adapter, CSRF, `$lib` alias) lives in `vite.config.ts`, there is no `svelte.config.js` |
+| Build tool | Vite 8 | Dev proxy rewrites `/api` → backend; SvelteKit config (adapter, CSRF) lives in `vite.config.ts`; `#lib/*` is a subpath import declared in `package.json`, there is no `svelte.config.js` |
 | i18n | svelte-i18n | 12 languages + RTL (ar, fa); `npm run check:i18n` enforces key parity |
 | Deployment | Docker Compose | 3 services: `db` (pg), `backend`, `frontend`; backend/frontend pulled from `ghcr.io/neighbourgood/neighbourgood-{backend,frontend}` (published on `v*.*.*` tags by `.github/workflows/docker-publish.yml`) |
 
@@ -93,7 +93,7 @@ neighbourgood/
         ├── app.html            # HTML shell
         ├── app.css             # Global CSS + Blue/Red Sky CSS custom properties
         ├── hooks.server.ts     # Server-side /api proxy → backend
-        ├── service-worker.ts   # PWA offline caching + background sync
+        ├── service-worker/     # index.ts: PWA offline caching + background sync; own tsconfig.json
         ├── lib/
         │   ├── api.ts          # api() and apiUpload() fetch wrappers
         │   ├── types.ts        # Shared TS interfaces mirroring backend schemas
@@ -187,7 +187,7 @@ Tests use an in-memory SQLite database — no real DB needed. `NG_DEBUG=true` is
 
 ```bash
 cd frontend
-npm run check        # svelte-check + TypeScript (must report 0 errors, 0 warnings)
+npm run check        # svelte-check + TypeScript, then tsc on the service worker (must report 0 errors, 0 warnings)
 npm run check:i18n   # key parity across all 12 locales
 npm test             # node:test unit tests in tests/*.test.mjs
 ```
@@ -341,7 +341,7 @@ All paths are relative to `/api` (e.g. `/resources`, not `/api/resources`).
 - Translation strings live in `i18n/locales/<lang>.json`; always add a key to all 12 files when adding new UI text.
 - Graceful fallback to English if a key is missing in a locale.
 
-### Offline / PWA (`src/service-worker.ts`)
+### Offline / PWA (`src/service-worker/index.ts`)
 
 - Caches static assets and resource browse responses for offline access.
 - `offline.ts` tracks `navigator.onLine` and queues state-changing API calls made while offline.
@@ -350,7 +350,7 @@ All paths are relative to `/api` (e.g. `/resources`, not `/api/resources`).
 
 ### Types (`src/lib/types.ts`)
 
-Shared TypeScript interfaces that mirror backend Pydantic schemas. Always import from `$lib/types` — do not redefine locally. Includes `statusColor(status)` utility for mapping booking statuses to CSS variable strings.
+Shared TypeScript interfaces that mirror backend Pydantic schemas. Always import from `#lib/types.ts` — do not redefine locally (imports from `src/lib` use `#lib/...` with the file extension written out; `$lib` no longer exists). Includes `statusColor(status)` utility for mapping booking statuses to CSS variable strings.
 
 ### Routing
 
@@ -583,7 +583,7 @@ Test files live in `backend/tests/`: one `test_<domain>.py` per router, plus cro
 ### Add a new frontend page
 
 1. Create `frontend/src/routes/mypage/+page.svelte`
-2. Import `api` from `$lib/api`, types from `$lib/types`, stores from `$lib/stores/auth`
+2. Import `api` from `#lib/api.ts`, types from `#lib/types.ts`, stores from `#lib/stores/auth.ts`
 3. Guard with `if (!$isLoggedIn) goto('/login')` in `onMount`
 4. Use CSS variables only — no hardcoded colours
 5. Add translation keys for any new UI strings to all 12 locale JSON files in `src/lib/i18n/locales/` (`npm run check:i18n` verifies)

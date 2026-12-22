@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { isLoggedIn, user } from '$lib/stores/auth';
-	import { isOnline } from '$lib/stores/offline';
-	import { meshEnabled, MESH_COMMUNITY_KEY } from '$lib/stores/mesh-settings';
-	import { api } from '$lib/api';
+	import { isLoggedIn, user } from '#lib/stores/auth.ts';
+	import { isOnline } from '#lib/stores/offline.ts';
+	import { meshEnabled, MESH_COMMUNITY_KEY } from '#lib/stores/mesh-settings.ts';
+	import { api } from '#lib/api.ts';
 	import { t } from 'svelte-i18n';
-	import Icon, { type IconName } from '$lib/components/Icon.svelte';
+	import Icon, { type IconName } from '#lib/components/Icon.svelte';
 	import {
 		meshStatus,
 		meshDeviceName,
@@ -23,17 +23,17 @@
 		meshRelayCount,
 		meshAckStatus,
 		toggleRelay
-	} from '$lib/stores/mesh';
-	import type { MeshStatus } from '$lib/stores/mesh';
-	import type { NGMeshMessage } from '$lib/bluetooth/protocol';
-	import type { CommunityOut, MeshSyncResult } from '$lib/types';
+	} from '#lib/stores/mesh.ts';
+	import type { MeshStatus } from '#lib/stores/mesh.ts';
+	import type { NGMeshMessage } from '#lib/bluetooth/protocol.ts';
+	import type { CommunityOut, MeshSyncResult } from '#lib/types.ts';
 	import {
 		currentMeshKeyId,
 		ensureMeshKeyRegistered,
 		listMeshKeys,
 		revokeMeshKey,
 		type MeshKeyInfo
-	} from '$lib/mesh-keys';
+	} from '#lib/mesh-keys.ts';
 
 	let error = $state('');
 	let syncStatus = $state<'idle' | 'syncing' | 'done' | 'error'>('idle');
