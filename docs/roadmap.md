@@ -10,7 +10,7 @@ Where NeighbourGood stands (v2.11.1, November 2026) and what is still open. The 
 | **Community** | Communities by postcode with map, onboarding wizard, invites, merge suggestions, activity feed, direct messages between members |
 | **Trust** | Reputation points and levels, booking and skill reviews, trust badges, public profiles |
 | **Red Sky** | Per-community crisis toggle and 60 % vote, instance-wide Red Sky (`NG_PLATFORM_MODE=red`), emergency tickets (request / offer / ping) with urgency triage, leader roles, low-bandwidth UI, a dedicated Emergency page |
-| **Offline** | Installable PWA, offline browsing, queued requests replayed on reconnect, BitChat BLE mesh with signed messages, fragmentation, check-ins and replay protection |
+| **Offline** | Installable PWA, offline browsing, queued requests replayed on reconnect, emergency tickets and crisis votes over the BitChat BLE mesh (BitChat's own packet format, catch-up, delivery confirmation, signed messages, replay protection) |
 | **Federation** | `/instance/info`, instance directory, pull-based sync of resources and skills, verified cross-instance Red Sky alerts with expiry |
 | **Integrations** | Telegram bot (notifications, group alerts, commands, natural-language assistant), WhatsApp bot for neighbourhood groups (commands in 12 languages, WhatsApp-only members, digest, Red Sky alerts; unofficial bridge), smart matching with optional Ollama/OpenAI re-ranking, signed outbound webhooks |
 | **Languages** | 12 languages incl. right-to-left Arabic and Farsi, enforced key parity across all locales |
@@ -22,6 +22,8 @@ Where NeighbourGood stands (v2.11.1, November 2026) and what is still open. The 
 ### Features
 
 - [ ] Admin dashboard with usage analytics for instance and community admins
+- [ ] Mesh: test with real iPhones and Android phones; buttons for check-ins and ticket replies (the format supports both, nothing sends them yet)
+- [ ] Warn before logging out offline while requests are still waiting to be sent
 - [ ] Signal integration
 - [ ] Matrix integration
 

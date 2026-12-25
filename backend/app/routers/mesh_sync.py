@@ -301,6 +301,16 @@ def _process_mesh_message(
 _CLIENT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
 
+def _written_at(msg: MeshMessageIn) -> datetime.datetime:
+    """When the message was written, as naive UTC like every other timestamp.
+
+    It can travel for hours before somebody who has it is online again, and an
+    old request must not look like it came in just now.
+    """
+    written = datetime.datetime.fromtimestamp(msg.ts / 1000, datetime.UTC).replace(tzinfo=None)
+    return min(written, datetime.datetime.utcnow())
+
+
 def _sync_emergency_ticket(
     db: Session, msg: MeshMessageIn, attr: _Attribution, community: Community, fan_out: list[tuple]
 ) -> tuple[int, bool]:
@@ -328,6 +338,8 @@ def _sync_emergency_ticket(
     if ticket_type == "emergency_ping" and effective_mode(community) != "red":
         ticket_type = "request"  # downgrade silently for mesh sync
 
+    written_at = _written_at(msg)
+
     # The same client_id is sent with the REST create of this ticket: whichever
     # arrives second resolves to the ticket the first one created
     client_id = data.get("client_id")
@@ -340,6 +352,7 @@ def _sync_emergency_ticket(
             .first()
         )
         if existing is not None:
+            existing.created_at = min(existing.created_at, written_at)
             return existing.id, True
 
     ticket = EmergencyTicket(
@@ -350,6 +363,7 @@ def _sync_emergency_ticket(
         description=(_relay_note(attr) + str(description))[:5000],
         urgency=urgency,
         client_id=client_id,
+        created_at=written_at,
     )
     db.add(ticket)
     db.flush()
@@ -672,7 +686,7 @@ def get_community_checkins(
             lng=c.lng,
             status=c.status,
             note=c.note,
-            checked_in_at=c.checked_in_at.isoformat() if c.checked_in_at else "",
+            checked_in_at=c.checked_in_at,
         )
         for c in checkins
     ]

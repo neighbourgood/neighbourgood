@@ -8,6 +8,8 @@
 	import { loadOfflineTickets, type OfflineTicket } from '$lib/mesh-triage-db';
 	import { meshEnabled, MESH_COMMUNITY_KEY } from '$lib/stores/mesh-settings';
 
+	const URGENCY_ORDER = ['critical', 'high', 'medium', 'low'];
+
 	let tickets = $state<OfflineTicket[]>([]);
 	let loading = $state(true);
 	let expandedTicket = $state<string | null>(null);
@@ -29,7 +31,10 @@
 			communityId = undefined;
 		}
 		try {
-			tickets = await loadOfflineTickets(communityId);
+			// Newest first within the same urgency
+			tickets = (await loadOfflineTickets(communityId)).sort(
+				(a, b) => URGENCY_ORDER.indexOf(a.urgency) - URGENCY_ORDER.indexOf(b.urgency)
+			);
 		} catch {
 			// IndexedDB unavailable
 		}

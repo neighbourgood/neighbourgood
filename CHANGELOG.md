@@ -4,6 +4,37 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.13.0] - 2026-12-25
+
+The Bluetooth mesh now speaks the protocol the BitChat app actually uses. Before, NeighbourGood sent packets in a format of its own that the app dropped, so nothing could get through. Tested with BitChat's official test vectors and simulated iPhone and Android phones, not yet with real ones.
+
+### Added
+
+- **Tickets and crisis votes over the mesh** go out as ordinary public BitChat messages: a readable text for neighbours who only have BitChat, and a compact data line for other NeighbourGood users. A notice says that everything sent this way is public
+- **Catching up:** after connecting and every 30 seconds the app asks the phone for messages it missed (BitChat keeps them for 6 hours)
+- **Tickets and votes written before connecting to a phone**, or while out of range, are kept and sent once there is a connection
+- "Delivered" / "Not confirmed yet" on your own tickets, also after a reload
+- Check-ins show status, note and position on the Mesh page
+
+### Changed
+
+- **Chrome or Edge 137** or newer is needed for the mesh (Ed25519 signatures)
+- Mesh tickets are sorted by urgency on the Emergency and the offline triage page
+- A ticket synced from the mesh keeps the time it was written instead of the time of the upload
+- `checked_in_at` in `GET /mesh/checkins/{community_id}` carries the UTC marker like every other timestamp
+
+### Fixed
+
+- Messages were lost when several were sent at once; they now go out one after the other and are retried after a lost connection
+- Messages from the mesh are checked strictly: anybody nearby can send one, and a malformed one could break a page or block the upload of all others
+- Crisis votes were never sent over the mesh, and the community page with the vote did not open offline unless visited before; a visit to the Emergency page is enough now
+- The ticket list on the Emergency page no longer disappears after a sync or a failed action, and a ticket no longer shows twice (mesh and server)
+- Turning the mesh off in Settings ends a running connection, and logging out while connecting leaves nothing behind for the next account
+
+### Removed
+
+- The relay switch and the heartbeat messages: the BitChat app relays by itself
+
 ## [2.12.0] - 2026-12-15
 
 A review of five areas (code, design, quality, sharing, emergency), with the clear fixes applied.

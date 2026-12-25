@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { CrisisStatus } from '$lib/types';
+  import { isOnline } from '$lib/stores/offline';
+  import { meshAvailable } from '$lib/stores/mesh';
   import { t } from 'svelte-i18n';
 
   let {
@@ -20,7 +22,7 @@
     votingCrisis?: boolean;
     togglingCrisis?: boolean;
     showToggle?: boolean;
-    onvote: (voteType: string) => void;
+    onvote: (voteType: 'activate' | 'deactivate') => void;
     ontoggle: (newMode: string) => void;
   } = $props();
 
@@ -79,6 +81,9 @@
           {/if}
         </div>
       </div>
+      {#if $meshAvailable && !$isOnline}
+        <p class="mesh-notice">{$t('mesh.public_notice')}</p>
+      {/if}
     </div>
   {/if}
 </section>
@@ -89,6 +94,11 @@
   }
   .crisis-section {
     margin-bottom: 1rem;
+  }
+  .mesh-notice {
+    margin: 0.75rem 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
   }
   .crisis-header {
     display: flex;
