@@ -9,7 +9,7 @@
 
 NeighbourGood is a free, self-hostable web app for neighbourhoods. People lend each other tools and equipment, offer skills, organise local events and get to know each other. When a flood, storm or power cut hits, the same community switches to crisis mode with one action and coordinates help, even over Bluetooth when the internet is down.
 
-v2.12.0 · 12 languages · [GPL-3.0](LICENSE)
+v2.13.0 · 12 languages · [GPL-3.0](LICENSE)
 
 [What it does](#what-it-does) · [Everyday: Blue Sky](#everyday-blue-sky) · [Crisis: Red Sky](#crisis-red-sky) · [Telegram](#use-it-from-telegram) · [WhatsApp](#use-it-from-whatsapp) · [Connected communities](#connected-communities) · [Get started](#get-started) · [Documentation](#documentation) · [Roadmap](#roadmap) · [Contributing](#contributing)
 
@@ -66,7 +66,7 @@ A community switches to Red Sky when its admin turns it on or when 60 % of membe
 1. **Ping without internet.** A household whose cellar is flooding taps *Send emergency ping*. There's no internet, so the ticket goes out over Bluetooth.
 2. **Hops phone to phone.** Nearby phones running BitChat pass the signed message on, up to 7 hops (about 700 m), until it reaches the neighbourhood coordinator.
 3. **Triaged by urgency.** The ticket lands at the top of every Emergency list in reach as CRITICAL, above high, medium and offer items.
-4. **A neighbour helps.** Felix replies over the same mesh, the ticket moves to *In progress*, and it's marked *Resolved* when the sandbags arrive. Once the internet is back, everything syncs to the server without duplicates.
+4. **A neighbour helps.** Felix sees the ping on his Emergency page and brings sandbags. Once the internet is back, everything syncs to the server without duplicates, and the ticket moves to *In progress* and *Resolved*.
 
 The mesh works in Chrome and Edge (desktop and Android). How it works and how to set it up: [docs/mesh-networking.md](docs/mesh-networking.md).
 

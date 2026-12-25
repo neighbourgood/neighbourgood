@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, onDestroy } from 'svelte';
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { isLoggedIn, user } from '$lib/stores/auth';
 	import { isOnline } from '$lib/stores/offline';
@@ -17,12 +17,7 @@
 		connectToMesh,
 		disconnectFromMesh,
 		syncMeshMessagesToServer,
-		startHeartbeat,
-		stopHeartbeat,
-		meshRelayEnabled,
-		meshRelayCount,
-		meshAckStatus,
-		toggleRelay
+		meshAckStatus
 	} from '$lib/stores/mesh';
 	import type { MeshStatus } from '$lib/stores/mesh';
 	import type { NGMeshMessage } from '$lib/bluetooth/protocol';
@@ -40,7 +35,7 @@
 	let syncResult = $state<MeshSyncResult | null>(null);
 	let lastSyncTime = $state<string | null>(null);
 
-	// The community heartbeats announce and the offline triage view is scoped to.
+	// The community the offline triage view is scoped to.
 	// Remembered locally so it is known offline too.
 	let communities = $state<CommunityOut[]>([]);
 	let communityId = $state<number | null>(null);
@@ -55,9 +50,7 @@
 	let messages: NGMeshMessage[] = $derived($meshMessages);
 	let peerCount: number = $derived($meshPeerCount);
 	let supported: boolean = $derived($meshIsSupported);
-	let peers: Set<string> = $derived($meshPeers);
-	let relayEnabled: boolean = $derived($meshRelayEnabled);
-	let relayCount: number = $derived($meshRelayCount);
+	let peers: Map<string, string> = $derived($meshPeers);
 	let ackStatus: Map<string, 'pending' | 'acked'> = $derived($meshAckStatus);
 
 	onMount(() => {
@@ -76,19 +69,6 @@
 		if (!$meshEnabled) return;
 		loadCommunities();
 		loadKeys();
-	});
-
-	onDestroy(() => {
-		stopHeartbeat();
-	});
-
-	// Announce ourselves to nearby peers while connected
-	$effect(() => {
-		const name = $user?.display_name;
-		if ($meshEnabled && status === 'connected' && communityId && name) {
-			startHeartbeat(communityId, name);
-			return () => stopHeartbeat();
-		}
 	});
 
 	async function loadCommunities() {
@@ -182,9 +162,17 @@
 			crisis_vote: $t('mesh.type_crisis_vote'),
 			crisis_status: $t('mesh.type_crisis_status'),
 			direct_message: $t('mesh.type_direct_message'),
-			heartbeat: $t('mesh.type_heartbeat')
+			resource_request: $t('mesh.type_resource_request'),
+			resource_offer: $t('mesh.type_resource_offer'),
+			location_checkin: $t('mesh.type_location_checkin')
 		};
 		return labels[type] || type;
+	}
+
+	function checkinLabel(status: unknown): string {
+		if (status === 'need_help') return $t('mesh.chat_checkin_need_help');
+		if (status === 'evacuating') return $t('mesh.chat_checkin_evacuating');
+		return $t('mesh.chat_checkin_safe');
 	}
 
 	function messageTypeIcon(type: string): IconName {
@@ -193,8 +181,7 @@
 			ticket_comment: 'message',
 			crisis_vote: 'vote',
 			crisis_status: 'refresh',
-			direct_message: 'mail',
-			heartbeat: 'activity'
+			direct_message: 'mail'
 		};
 		return icons[type] || 'radio';
 	}
@@ -274,6 +261,9 @@
 					<span class="btn-spin" aria-hidden="true"></span>
 					{$t('mesh.reconnecting')}
 				</div>
+				<button class="btn btn-danger-outline reconnect-stop" onclick={handleDisconnect}>
+					{$t('mesh.disconnect')}
+				</button>
 			{:else}
 				<!-- Connected -->
 				<div class="connection-info">
@@ -296,19 +286,10 @@
 						<span class="peer-count">
 							{peerCount} {$t('mesh.peers_nearby')}
 							{#if peerCount > 0}
-								<span class="peer-names">({[...peers].join(', ')})</span>
+								<span class="peer-names">({[...peers.values()].join(', ')})</span>
 							{/if}
 						</span>
 					</div>
-				</div>
-				<div class="relay-row">
-					<label class="relay-toggle">
-						<input type="checkbox" checked={relayEnabled} onchange={toggleRelay} />
-						<span>{$t('mesh.relay_mode')}</span>
-					</label>
-					{#if relayCount > 0}
-						<span class="relay-count">{$t('mesh.relayed', { values: { count: relayCount } })}</span>
-					{/if}
 				</div>
 				<button class="btn btn-danger-outline" onclick={handleDisconnect}>
 					{$t('mesh.disconnect')}
@@ -348,12 +329,16 @@
 									{/if}
 								</span>
 								<span class="msg-sender">{$t('common.by')} {msg.sender_name}</span>
-								{#if msg.type === 'emergency_ticket' && msg.data.title}
+								{#if msg.data.title}
 									<span class="msg-detail">{msg.data.title}</span>
 								{:else if msg.type === 'direct_message' && msg.data.body}
 									<span class="msg-detail">{String(msg.data.body).slice(0, 80)}{String(msg.data.body).length > 80 ? '…' : ''}</span>
 								{:else if msg.type === 'ticket_comment' && msg.data.body}
 									<span class="msg-detail">{String(msg.data.body).slice(0, 80)}{String(msg.data.body).length > 80 ? '…' : ''}</span>
+								{:else if msg.type === 'location_checkin'}
+									<span class="msg-detail" class:msg-urgent={msg.data.status === 'need_help'}>{checkinLabel(msg.data.status)}</span>
+									{#if msg.data.note}<span class="msg-detail msg-note">{msg.data.note}</span>{/if}
+									<span class="msg-detail">{Number(msg.data.lat).toFixed(5)}, {Number(msg.data.lng).toFixed(5)}</span>
 								{:else if msg.type === 'crisis_vote'}
 									<span class="msg-detail">{$t('mesh.vote')}: {msg.data.vote_type}</span>
 								{/if}
@@ -362,7 +347,7 @@
 								{#if ackStatus.get(msg.id) === 'acked'}
 									<span class="ack-badge acked" title={$t('mesh.delivered')}><Icon name="check" size={14} /></span>
 								{:else if ackStatus.get(msg.id) === 'pending'}
-									<span class="ack-badge pending" title={$t('bookings.status_pending')}><Icon name="clock" size={14} /></span>
+									<span class="ack-badge pending" title={$t('mesh.waiting')}><Icon name="clock" size={14} /></span>
 								{/if}
 								<span class="msg-time">{formatTime(msg.ts)}</span>
 							</div>
@@ -470,6 +455,7 @@
 				<li>{$t('mesh.step_3')}</li>
 				<li>{$t('mesh.step_4')}</li>
 			</ol>
+			<p class="info-note">{$t('mesh.public_notice')}</p>
 		</div>
 	{/if}
 </div>
@@ -650,34 +636,8 @@
 		font-weight: 400;
 	}
 
-	.relay-row {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding: 0.5rem 0;
-		margin-bottom: 0.5rem;
-		border-top: 1px solid var(--color-border);
-	}
-
-	.relay-toggle {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		font-size: 0.88rem;
-		color: var(--color-text);
-		cursor: pointer;
-	}
-
-	.relay-toggle input {
-		accent-color: var(--color-primary);
-	}
-
-	.relay-count {
-		font-size: 0.78rem;
-		color: var(--color-text-muted);
-		background: var(--color-primary-light);
-		padding: 0.15rem 0.5rem;
-		border-radius: 999px;
+	.reconnect-stop {
+		margin-top: 1rem;
 	}
 
 	.empty-state.compact {
@@ -734,6 +694,16 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+
+	.msg-urgent {
+		color: var(--color-error);
+		font-weight: 600;
+	}
+
+	.msg-note {
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
 
 	.msg-meta {
@@ -827,6 +797,12 @@
 		color: var(--color-text-muted);
 		font-size: 0.88rem;
 		line-height: 1.7;
+	}
+
+	.info-note {
+		margin: 0.75rem 0 0;
+		font-size: 0.88rem;
+		color: var(--color-text);
 	}
 
 	@media (max-width: 768px) {

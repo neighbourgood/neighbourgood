@@ -1,30 +1,26 @@
 /**
- * Mesh networking store — manages BLE connection state and message routing
- * for offline crisis communication via BitChat gateway.
+ * Mesh networking store: the Bluetooth link to a BitChat node, the messages
+ * sent and received over it, and their upload to the server.
+ *
+ * The protocol session itself is in $lib/bluetooth/client.ts.
  */
 
 import { writable, derived, get } from 'svelte/store';
 import { t } from 'svelte-i18n';
 import {
 	isBluetoothSupported,
-	scanForBitchatNode,
-	connectToNode,
-	forgetDevice,
-	hasLastDevice,
-	reconnectToLastDevice,
-	sendMessage,
-	onMessage,
-	onDisconnect,
-	getDeviceName
+	openLink,
+	requestNode,
+	type MeshLink
 } from '$lib/bluetooth/connection';
+import { MeshClient } from '$lib/bluetooth/client';
+import { clearIdentity, getIdentity, type MeshIdentity } from '$lib/bluetooth/identity';
+import { chatSummary } from '$lib/bluetooth/chat-text';
 import {
-	encodeNGMessage,
-	decodeNGMessageWithTTL,
+	ackIdFor,
 	createNGMessage,
-	createBitchatPacket,
-	fragmentPacket,
-	isFragmentPacket,
-	FragmentReassembler,
+	decodeNGText,
+	encodeNGTexts,
 	validateNGMessage,
 	type NGMeshMessage,
 	type MeshTicketData,
@@ -45,6 +41,7 @@ import {
 	type OfflineTicketComment
 } from '$lib/mesh-triage-db';
 import { signMeshMessage } from '$lib/mesh-keys';
+import { meshEnabled } from '$lib/stores/mesh-settings';
 
 export type MeshStatus = 'disconnected' | 'scanning' | 'connecting' | 'connected' | 'reconnecting';
 
@@ -52,81 +49,217 @@ export type MeshStatus = 'disconnected' | 'scanning' | 'connecting' | 'connected
 
 export const meshStatus = writable<MeshStatus>('disconnected');
 export const meshDeviceName = writable<string | null>(null);
+/** Messages received or sent over the mesh that are not on the server yet. */
 export const meshMessages = writable<NGMeshMessage[]>([]);
-export const meshPeers = writable<Set<string>>(new Set());
+/** Nicknames of the BitChat users currently around, by peer ID. */
+export const meshPeers = writable<Map<string, string>>(new Map());
 
 export const meshIsSupported = derived(meshStatus, () => isBluetoothSupported());
 export const meshPeerCount = derived(meshPeers, (peers) => peers.size);
 
-/** Whether to relay received messages to expand mesh range. Opt-in to save battery. */
-export const meshRelayEnabled = writable<boolean>(false);
-/** Count of messages relayed in this session. */
-export const meshRelayCount = writable<number>(0);
+/** Whether messages can be sent now, or will be as soon as the link is back. */
+export const meshActive = derived(meshStatus, (status) => status === 'connected' || status === 'reconnecting');
 
-/** Ack status for sent messages: message ID → 'pending' | 'acked' */
-export const meshAckStatus = writable<Map<string, 'pending' | 'acked'>>(new Map());
+/** Whether the user turned the mesh on and this browser can use it: messages may then be kept for it. */
+export const meshAvailable = derived(meshEnabled, (enabled) => enabled && isBluetoothSupported());
 
-// Deduplication: track seen message IDs (sliding window of last 500)
-const seenIds = new Set<string>();
-const MAX_SEEN = 500;
+/** Our own messages: 'pending' until another NeighbourGood user confirms receiving them. */
+export const meshAckStatus = writable<Map<string, 'pending' | 'acked'>>(loadAckStatus());
 
-/** Puts fragmented packets (larger than one BLE write) back together. */
-const reassembler = new FragmentReassembler();
+/** Roughly five minutes: long enough to walk out of range and back. */
+const RECONNECT_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, ...Array<number>(28).fill(10_000)];
 
-let unsubMessage: (() => void) | null = null;
-let unsubDisconnect: (() => void) | null = null;
+let client: MeshClient | null = null;
+let link: MeshLink | null = null;
+/** Bumped by every connect and disconnect, so a reconnect loop from before gives up. */
+let session = 0;
+/** Bumped when the data is wiped (logout): work started for the previous account must not store anything. */
+let account = 0;
+/** The phone in use, also while connecting, so that disconnecting cancels an attempt. */
+let phone: BluetoothDevice | null = null;
 
-const MAX_RECONNECT_ATTEMPTS = 3;
-const RECONNECT_BASE_DELAY_MS = 1000;
+// ── Remembered IDs ────────────────────────────────────────────────────────────
 
-/** Heartbeats announce this device to nearby peers while the mesh page is open. */
-export const HEARTBEAT_INTERVAL_MS = 30_000;
-let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+const ACK_KEY = 'ng_mesh_delivery';
 
-// Messages that are persisted server-side get signed; heartbeats/acks are not synced
-const UNSIGNED_TYPES = new Set(['heartbeat', 'ack']);
+function loadAckStatus(): Map<string, 'pending' | 'acked'> {
+	try {
+		return new Map(JSON.parse(localStorage.getItem(ACK_KEY) ?? '[]'));
+	} catch {
+		return new Map();
+	}
+}
 
-// ── Actions ───────────────────────────────────────────────────────────────────
+meshAckStatus.subscribe((statuses) => {
+	try {
+		if (statuses.size > 0) localStorage.setItem(ACK_KEY, JSON.stringify([...statuses]));
+		else localStorage.removeItem(ACK_KEY);
+	} catch {
+		// Storage unavailable: shown until the page closes
+	}
+});
 
-/** Connect to a nearby BitChat node. Prompts the user with Chrome device picker. */
+/** Nodes replay the last 6 hours, so what we already handled must survive a reload. */
+const SEEN_KEY = 'ng_mesh_seen';
+/** Own messages that did not reach the mesh yet. */
+const UNSENT_KEY = 'ng_mesh_unsent';
+const MAX_SEEN = 2_000;
+
+function loadIds(key: string): Set<string> {
+	try {
+		const stored: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+		return new Set(Array.isArray(stored) ? stored.filter((id) => typeof id === 'string') : []);
+	} catch {
+		return new Set();
+	}
+}
+
+function saveIds(key: string, ids: Set<string>): void {
+	try {
+		if (ids.size > 0) localStorage.setItem(key, JSON.stringify([...ids]));
+		else localStorage.removeItem(key);
+	} catch {
+		// Storage unavailable: remembered until the page closes
+	}
+}
+
+const seenIds = loadIds(SEEN_KEY);
+const unsentIds = loadIds(UNSENT_KEY);
+
+function addSeenId(id: string): void {
+	seenIds.add(id);
+	// Sets iterate in insertion order: the oldest IDs go first
+	for (const oldest of seenIds) {
+		if (seenIds.size <= MAX_SEEN) break;
+		seenIds.delete(oldest);
+	}
+	saveIds(SEEN_KEY, seenIds);
+}
+
+function markSent(id: string): void {
+	if (unsentIds.delete(id)) saveIds(UNSENT_KEY, unsentIds);
+}
+
+// ── Connection ────────────────────────────────────────────────────────────────
+
+async function loadIdentity(): Promise<MeshIdentity> {
+	try {
+		return await getIdentity();
+	} catch {
+		// Ed25519 signatures need Chrome or Edge 137
+		throw new Error(get(t)('mesh.browser_outdated'));
+	}
+}
+
+/** Connect to a nearby BitChat node. Prompts the user with Chrome's device picker. */
 export async function connectToMesh(): Promise<void> {
 	if (!isBluetoothSupported()) {
 		throw new Error(get(t)('mesh.not_supported'));
 	}
+	disconnectFromMesh();
+	const mine = session;
 
 	try {
 		meshStatus.set('scanning');
-		const device = await scanForBitchatNode();
+		const identity = await loadIdentity();
+		const device = await requestNode();
+		if (mine !== session) return;
 
+		phone = device;
 		meshStatus.set('connecting');
-		await connectToNode(device);
-
-		meshDeviceName.set(getDeviceName());
-		meshStatus.set('connected');
-
 		await restoreMeshMessages();
-
-		subscribeToEvents();
+		if (mine !== session) return;
+		client ??= createClient(identity);
+		await connect(device, mine);
 	} catch (err) {
-		meshStatus.set('disconnected');
-		meshDeviceName.set(null);
-		cleanup();
+		if (mine !== session) return;
+		disconnectFromMesh();
 		throw err;
 	}
 }
+
+function createClient(identity: MeshIdentity): MeshClient {
+	const created = new MeshClient(identity, () => get(user)?.display_name ?? 'NeighbourGood', {
+		onText: handleText,
+		onPeers: (peers) => meshPeers.set(peers),
+		onDelivered: handleDelivered,
+		onSent: markSent
+	});
+	for (const msg of get(meshMessages)) {
+		if (unsentIds.has(msg.id)) transmit(created, msg).catch(() => {});
+	}
+	return created;
+}
+
+async function connect(device: BluetoothDevice, mine: number): Promise<void> {
+	const active = client!;
+	const handleLost = () => {
+		if (mine !== session) return;
+		active.detach();
+		link = null;
+		meshPeers.set(new Map());
+		reconnect(device, mine);
+	};
+	const opened = await openLink(device, { onData: (chunk) => active.receive(chunk), onClose: handleLost });
+	if (mine !== session) {
+		opened.close();
+		return;
+	}
+	link = opened;
+	meshDeviceName.set(opened.name);
+	meshStatus.set('connected');
+	active.attach(opened.write).catch(() => {
+		if (link !== opened) return; // onClose was faster
+		opened.close();
+		handleLost();
+	});
+}
+
+async function reconnect(device: BluetoothDevice, mine: number): Promise<void> {
+	meshStatus.set('reconnecting');
+	for (const delay of RECONNECT_DELAYS_MS) {
+		await new Promise((resolve) => setTimeout(resolve, delay));
+		if (mine !== session) return;
+		try {
+			await connect(device, mine);
+			return;
+		} catch {
+			// Still out of range
+		}
+	}
+	if (mine === session) disconnectFromMesh();
+}
+
+/** Disconnect from the current BitChat node, or stop trying to reconnect. */
+export function disconnectFromMesh(): void {
+	session++;
+	client?.detach();
+	link?.close();
+	link = null;
+	phone?.gatt?.disconnect();
+	phone = null;
+	meshStatus.set('disconnected');
+	meshDeviceName.set(null);
+	meshPeers.set(new Map());
+}
+
+// ── Queue and server sync ─────────────────────────────────────────────────────
 
 /**
  * Recover messages persisted to IndexedDB by a previous session, and remember
  * their IDs so the same messages re-delivered over the mesh are not queued twice.
  */
 export async function restoreMeshMessages(): Promise<void> {
+	const owner = account;
 	try {
+		const rows = await loadMessages();
+		if (owner !== account) return;
 		// Re-validate: rows persisted by an older build may be malformed
-		const persisted = (await loadMessages())
-			.map((m) => validateNGMessage(m))
-			.filter((m): m is NGMeshMessage => m !== null)
-			// IndexedDB returns rows ordered by ID; restore arrival order
-			.sort((a, b) => a.ts - b.ts);
+		const persisted = rows.map((m) => validateNGMessage(m)).filter((m): m is NGMeshMessage => m !== null);
+		const valid = new Set(persisted.map((m) => m.id));
+		deleteMessages(rows.map((m) => m.id).filter((id) => !valid.has(id))).catch(() => {});
+		// IndexedDB returns rows ordered by ID; restore arrival order
+		persisted.sort((a, b) => a.ts - b.ts);
 		if (persisted.length === 0) return;
 		for (const m of persisted) addSeenId(m.id);
 		meshMessages.update((msgs) => {
@@ -137,6 +270,11 @@ export async function restoreMeshMessages(): Promise<void> {
 	} catch {
 		// IndexedDB unavailable — continue without recovery
 	}
+}
+
+/** The list the emergency page shows, in the server's triage order. */
+export function ticketListPath(communityId: number): string {
+	return `/communities/${communityId}/tickets?limit=100&sort=priority_desc`;
 }
 
 /** The server accepts at most this many messages per /mesh/sync request. */
@@ -188,6 +326,11 @@ export async function syncMeshMessagesToServer(): Promise<MeshSyncResult | null>
 			removeMeshMessages(confirmed.map((m) => m.id));
 			const tickets = confirmed.filter((m) => m.type === 'emergency_ticket').map((m) => m.id);
 			deleteOfflineTickets(tickets).catch(() => {});
+			// The connection may be gone again in a minute: have the service worker
+			// keep the list these tickets are on now
+			for (const id of new Set(confirmed.map((m) => m.community_id))) {
+				api(ticketListPath(id), { auth: true }).catch(() => {});
+			}
 		}
 	}
 	return total;
@@ -197,46 +340,45 @@ export async function syncMeshMessagesToServer(): Promise<MeshSyncResult | null>
 export function removeMeshMessages(ids: string[]): void {
 	const drop = new Set(ids);
 	meshMessages.set(get(meshMessages).filter((m) => !drop.has(m.id)));
+	for (const id of ids) {
+		client?.unqueue(id);
+		markSent(id);
+	}
+	meshAckStatus.update((m) => new Map([...m].filter(([id]) => !drop.has(id))));
 	deleteMessages(ids).catch(() => {});
 	notifyServiceWorker();
 }
 
-/** Disconnect from the current BitChat node (manual — prevents auto-reconnect). */
-export function disconnectFromMesh(): void {
-	stopHeartbeat();
-	forgetDevice();
-	meshStatus.set('disconnected');
-	meshDeviceName.set(null);
-	cleanup();
-}
+// ── Sending ───────────────────────────────────────────────────────────────────
 
-/** Write one packet, split into MTU-sized fragments when it does not fit one write. */
-async function sendPacket(packet: Uint8Array): Promise<void> {
-	for (const part of fragmentPacket(packet)) {
-		await sendMessage(part);
-	}
+async function transmit(via: MeshClient, msg: NGMeshMessage): Promise<void> {
+	const texts = await encodeNGTexts(msg, chatSummary(msg, get(t)));
+	if (via !== client) throw new Error(get(t)('mesh.not_connected'));
+	setAckStatus(msg.id, 'pending');
+	via.send(msg.id, texts);
 }
 
 /**
- * Send an NG message through the BLE mesh. Messages the server will store are
- * signed with this browser's key first, so relays cannot alter them and the
- * server attributes them to their author. Returns the message as sent.
+ * Send an NG message through the mesh, signed with this browser's key so that
+ * whoever syncs it, the server attributes it to its author. It is kept like a
+ * received one, so it reaches the server and the offline triage view too.
+ * While there is no link it waits for the next one. Returns the message as sent.
  */
 export async function sendViaMesh(msg: NGMeshMessage): Promise<NGMeshMessage> {
-	const outgoing = UNSIGNED_TYPES.has(msg.type) ? msg : await signMeshMessage(msg, get(user)?.id);
-	await sendPacket(encodeNGMessage(outgoing));
-	// Track our own message to avoid processing it as incoming
+	const owner = account;
+	const outgoing = await signMeshMessage(msg, get(user)?.id);
+	if (owner !== account) throw new Error(get(t)('mesh.not_connected'));
+	if (client) await transmit(client, outgoing);
+	else setAckStatus(outgoing.id, 'pending'); // createClient sends it
+	unsentIds.add(outgoing.id);
+	saveIds(UNSENT_KEY, unsentIds);
 	addSeenId(outgoing.id);
-
-	// Track ack status for non-heartbeat, non-ack messages (stays 'pending' until acked)
-	if (!UNSIGNED_TYPES.has(outgoing.type)) {
-		meshAckStatus.update((m) => {
-			const next = new Map(m);
-			next.set(outgoing.id, 'pending');
-			return next;
-		});
-	}
+	store(outgoing);
 	return outgoing;
+}
+
+function setAckStatus(id: string, status: 'pending' | 'acked'): void {
+	meshAckStatus.update((m) => new Map(m).set(id, status));
 }
 
 /** Broadcast an emergency ticket through the mesh. */
@@ -284,56 +426,21 @@ export async function broadcastCheckin(
 	return sendViaMesh(createNGMessage('location_checkin', communityId, senderName, { ...checkin }));
 }
 
-/** Broadcast a heartbeat to announce presence. */
-export async function broadcastHeartbeat(
-	communityId: number,
-	senderName: string
-): Promise<void> {
-	await sendViaMesh(createNGMessage('heartbeat', communityId, senderName, {}));
-}
-
-/**
- * Announce this device now and then every HEARTBEAT_INTERVAL_MS until
- * stopHeartbeat() (or a disconnect). Restarting replaces the previous timer.
- */
-export function startHeartbeat(communityId: number, senderName: string): void {
-	stopHeartbeat();
-	const beat = () => {
-		if (get(meshStatus) !== 'connected') return;
-		broadcastHeartbeat(communityId, senderName).catch(() => {});
-	};
-	beat();
-	heartbeatTimer = setInterval(beat, HEARTBEAT_INTERVAL_MS);
-}
-
-export function stopHeartbeat(): void {
-	if (heartbeatTimer) {
-		clearInterval(heartbeatTimer);
-		heartbeatTimer = null;
-	}
-}
-
-/** Clear all stored mesh messages (e.g. after syncing to server). */
-export function clearMeshMessages(): void {
-	meshMessages.set([]);
-	clearMessages().catch(() => {});
-	// Notify service worker that the queue is now empty
-	notifyServiceWorker();
-}
-
 /**
  * Forget everything mesh-related on this device (on logout), so the next user
  * of the browser neither sees nor syncs the previous user's mesh data.
  */
 export async function clearAllMeshData(): Promise<void> {
 	disconnectFromMesh();
+	account++;
+	client = null;
 	meshMessages.set([]);
-	meshPeers.set(new Set());
 	meshAckStatus.set(new Map());
-	meshRelayCount.set(0);
 	seenIds.clear();
-	reassembler.clear();
-	await Promise.allSettled([clearMessages(), clearOfflineTickets()]);
+	unsentIds.clear();
+	saveIds(SEEN_KEY, seenIds);
+	saveIds(UNSENT_KEY, unsentIds);
+	await Promise.allSettled([clearMessages(), clearOfflineTickets(), clearIdentity()]);
 }
 
 /** Get current mesh messages snapshot. */
@@ -341,187 +448,65 @@ export function getMeshMessages(): NGMeshMessage[] {
 	return get(meshMessages);
 }
 
-/** Toggle relay mode on/off. */
-export function toggleRelay(): void {
-	meshRelayEnabled.update((v) => !v);
-}
+// ── Receiving ─────────────────────────────────────────────────────────────────
 
-/** Get relay stats. */
-export function getRelayCount(): number {
-	return get(meshRelayCount);
-}
+/** Someone flooding the mesh must not fill up the device. */
+const MAX_QUEUED = 1_000;
 
-// ── Internals ─────────────────────────────────────────────────────────────────
-
-function handlePacket(raw: DataView): void {
-	let data = raw;
-	if (isFragmentPacket(raw)) {
-		const full = reassembler.push(raw);
-		if (!full) return; // waiting for more fragments (or dropped)
-		data = new DataView(full.buffer, full.byteOffset, full.byteLength);
-	}
-
-	const decoded = decodeNGMessageWithTTL(data);
-	if (!decoded) return; // Not an NG message, ignore
-
-	const { message: msg, ttl } = decoded;
-
-	// Deduplicate
-	if (seenIds.has(msg.id)) return;
+async function handleText(text: string): Promise<void> {
+	const owner = account;
+	const msg = await decodeNGText(text);
+	if (!msg || owner !== account) return; // ordinary chat, or logged out meanwhile
+	const queued = get(meshMessages);
+	const isNew = !seenIds.has(msg.id) && !queued.some((m) => m.id === msg.id);
+	if (isNew && queued.length >= MAX_QUEUED) return;
+	// Confirm repeats too: the sender may have missed the first confirmation
+	const ackId = ackIdFor(msg.id);
+	if (ackId) client?.acknowledge(ackId);
+	if (!isNew) return;
 	addSeenId(msg.id);
+	store(msg);
+}
 
-	if (msg.type === 'ack') {
-		// Process incoming ack — mark our sent message as acknowledged
-		const ackFor = msg.data?.ack_for;
-		if (typeof ackFor === 'string') {
-			meshAckStatus.update((m) => {
-				if (m.has(ackFor)) {
-					const next = new Map(m);
-					next.set(ackFor, 'acked');
-					return next;
-				}
-				return m;
-			});
+function handleDelivered(ackIds: string[]): void {
+	const confirmed = new Set(ackIds);
+	for (const [id, status] of get(meshAckStatus)) {
+		if (status === 'pending' && confirmed.has(ackIdFor(id) ?? '')) setAckStatus(id, 'acked');
+	}
+}
+
+/** Keep a message for the server sync and, for tickets, the offline triage view. */
+function store(msg: NGMeshMessage): void {
+	meshMessages.update((msgs) => [...msgs, msg]);
+	// Persist to IndexedDB (fire-and-forget, one row per message)
+	putMessage(msg).catch(() => {});
+	notifyServiceWorker();
+
+	const { data } = msg;
+	if (msg.type === 'emergency_ticket') {
+		const ticket: OfflineTicket = {
+			id: msg.id,
+			community_id: msg.community_id,
+			sender_name: msg.sender_name,
+			title: String(data.title || ''),
+			description: String(data.description || ''),
+			ticket_type: (data.ticket_type as OfflineTicket['ticket_type']) || 'request',
+			urgency: (data.urgency as OfflineTicket['urgency']) || 'medium',
+			ts: msg.ts,
+			comments: []
+		};
+		saveOfflineTicket(ticket).catch(() => {});
+	} else if (msg.type === 'ticket_comment') {
+		const comment: OfflineTicketComment = {
+			id: msg.id,
+			sender_name: msg.sender_name,
+			body: String(data.body || ''),
+			ts: msg.ts
+		};
+		const ticketId = data.ticket_mesh_id;
+		if (typeof ticketId === 'string' && ticketId) {
+			addCommentToTicket(ticketId, comment).catch(() => {});
 		}
-	} else if (msg.type === 'heartbeat') {
-		meshPeers.update((peers) => {
-			const next = new Set(peers);
-			next.add(msg.sender_name);
-			return next;
-		});
-	} else {
-		meshMessages.update((msgs) => [...msgs, msg]);
-		// Persist to IndexedDB (fire-and-forget, one row per message)
-		putMessage(msg).catch(() => {});
-		notifyServiceWorker();
-
-		// Persist emergency tickets/comments to offline triage DB
-		if (msg.type === 'emergency_ticket') {
-			const data = msg.data;
-			const ticket: OfflineTicket = {
-				id: msg.id,
-				community_id: msg.community_id,
-				sender_name: msg.sender_name,
-				title: String(data.title || ''),
-				description: String(data.description || ''),
-				ticket_type: (data.ticket_type as OfflineTicket['ticket_type']) || 'request',
-				urgency: (data.urgency as OfflineTicket['urgency']) || 'medium',
-				ts: msg.ts,
-				comments: []
-			};
-			saveOfflineTicket(ticket).catch(() => {});
-		} else if (msg.type === 'ticket_comment') {
-			const data = msg.data;
-			const comment: OfflineTicketComment = {
-				id: msg.id,
-				sender_name: msg.sender_name,
-				body: String(data.body || ''),
-				ts: msg.ts
-			};
-			const ticketId = data.ticket_mesh_id;
-			if (typeof ticketId === 'string' && ticketId) {
-				addCommentToTicket(ticketId, comment).catch(() => {});
-			}
-		}
-
-		// Auto-send ack for non-heartbeat messages
-		sendAck(msg.community_id, msg.id);
-	}
-
-	// Multi-hop relay: re-broadcast with decremented TTL if enabled (skip acks)
-	if (get(meshRelayEnabled) && ttl > 1 && msg.type !== 'ack') {
-		relayMessage(msg, ttl - 1);
-	}
-}
-
-function subscribeToEvents(): void {
-	// Subscribe to incoming BLE messages
-	unsubMessage = onMessage(handlePacket);
-
-	// Handle unexpected disconnection — attempt auto-reconnect
-	unsubDisconnect = onDisconnect(() => {
-		cleanup();
-		attemptReconnect();
-	});
-}
-
-async function attemptReconnect(): Promise<void> {
-	if (!hasLastDevice()) {
-		meshStatus.set('disconnected');
-		meshDeviceName.set(null);
-		return;
-	}
-
-	meshStatus.set('reconnecting');
-
-	for (let attempt = 0; attempt < MAX_RECONNECT_ATTEMPTS; attempt++) {
-		const delay = RECONNECT_BASE_DELAY_MS * Math.pow(2, attempt);
-		await sleep(delay);
-
-		const success = await reconnectToLastDevice();
-		if (success) {
-			meshDeviceName.set(getDeviceName());
-			meshStatus.set('connected');
-			subscribeToEvents();
-			return;
-		}
-	}
-
-	// All retries failed
-	forgetDevice();
-	meshStatus.set('disconnected');
-	meshDeviceName.set(null);
-}
-
-function sleep(ms: number): Promise<void> {
-	return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function addSeenId(id: string): void {
-	if (seenIds.size >= MAX_SEEN) {
-		// Remove oldest entries (Set iterates in insertion order)
-		const iter = seenIds.values();
-		const toRemove = seenIds.size - MAX_SEEN + 1;
-		for (let i = 0; i < toRemove; i++) {
-			seenIds.delete(iter.next().value!);
-		}
-	}
-	seenIds.add(id);
-}
-
-function cleanup(): void {
-	if (unsubMessage) {
-		unsubMessage();
-		unsubMessage = null;
-	}
-	if (unsubDisconnect) {
-		unsubDisconnect();
-		unsubDisconnect = null;
-	}
-	reassembler.clear();
-}
-
-/** Send an acknowledgment for a received message. */
-async function sendAck(communityId: number, ackForId: string): Promise<void> {
-	try {
-		const ackMsg = createNGMessage('ack', communityId, 'system', { ack_for: ackForId });
-		await sendPacket(encodeNGMessage(ackMsg));
-		addSeenId(ackMsg.id);
-	} catch {
-		// Ack send failed — not critical
-	}
-}
-
-/** Re-broadcast a received message with decremented TTL for multi-hop relay. */
-async function relayMessage(msg: NGMeshMessage, newTtl: number): Promise<void> {
-	try {
-		// Relayed unchanged, signature included, so the server can still verify it
-		const json = 'ng:' + JSON.stringify(msg);
-		const payloadBytes = new TextEncoder().encode(json);
-		await sendPacket(createBitchatPacket(payloadBytes, newTtl));
-		meshRelayCount.update((n) => n + 1);
-	} catch {
-		// Relay failed silently — not critical
 	}
 }
 
@@ -532,3 +517,8 @@ function notifyServiceWorker(): void {
 		// SW not available
 	}
 }
+
+// Turning the mesh off in Settings also ends a running connection
+meshEnabled.subscribe((enabled) => {
+	if (!enabled) disconnectFromMesh();
+});

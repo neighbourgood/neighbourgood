@@ -11,6 +11,7 @@
 	import MembersList from '$lib/components/community/MembersList.svelte';
 	import InviteLinks from '$lib/components/community/InviteLinks.svelte';
 	import WhatsAppGroupPanel from '$lib/components/community/WhatsAppGroupPanel.svelte';
+	import { broadcastCrisisVote, meshAvailable } from '$lib/stores/mesh';
 	import { t } from 'svelte-i18n';
 	import Icon from '$lib/components/Icon.svelte';
 	import { RESOURCE_CATEGORY_ICON } from '$lib/icons';
@@ -206,15 +207,28 @@
 		}
 	}
 
-	async function castVote(voteType: string) {
+	async function castVote(voteType: 'activate' | 'deactivate') {
 		votingCrisis = true;
 		error = '';
 		actionMsg = '';
+		// Over the mesh the vote also stays in the mesh queue, which uploads it
+		// later. Queueing it twice would report the second one as refused.
+		const viaMesh = async () => {
+			await broadcastCrisisVote(communityId, $user?.display_name ?? 'Unknown', { vote_type: voteType });
+			actionMsg = $t('crisis.vote_queued');
+		};
 		try {
-			await api(`/communities/${communityId}/crisis/vote`, {
-				method: 'POST', auth: true, body: { vote_type: voteType },
-				offline: { label: $t('crisis.offline_vote', { values: { vote: voteType } }) }
-			});
+			if (!$isOnline && $meshAvailable) return await viaMesh();
+			try {
+				await api(`/communities/${communityId}/crisis/vote`, {
+					method: 'POST', auth: true, body: { vote_type: voteType },
+					offline: { label: $t('crisis.offline_vote', { values: { vote: voteType } }) }
+				});
+			} catch (err) {
+				// Connected to a network that leads nowhere
+				if (err instanceof TypeError && $meshAvailable) return await viaMesh();
+				throw err;
+			}
 			if ($isOnline) {
 				crisisStatus = await api<CrisisStatus>(`/communities/${communityId}/crisis/status`);
 				await loadData();

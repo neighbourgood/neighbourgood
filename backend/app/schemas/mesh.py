@@ -106,4 +106,4 @@ class MeshCheckinOut(BaseModel):
     lng: float
     status: str
     note: str | None = None
-    checked_in_at: str
+    checked_in_at: UTCDateTime

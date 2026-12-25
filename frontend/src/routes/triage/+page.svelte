@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { isLoggedIn, user, token } from '$lib/stores/auth';
 	import { api } from '$lib/api';
@@ -9,12 +9,16 @@
 		meshStatus,
 		meshDeviceName,
 		meshMessages,
+		meshAckStatus,
+		meshActive,
+		meshAvailable,
 		meshPeerCount,
 		meshIsSupported,
 		connectToMesh,
 		disconnectFromMesh,
 		broadcastEmergencyTicket,
 		syncMeshMessagesToServer,
+		ticketListPath,
 		getMeshMessages
 	} from '$lib/stores/mesh';
 	import { isBluetoothSupported } from '$lib/bluetooth/connection';
@@ -35,6 +39,7 @@
 		due_at: string | null;
 		triage_score?: number;
 		assigned_to: { id: number; display_name: string } | null;
+		client_id?: string | null;
 		created_at: string;
 		updated_at: string;
 	}
@@ -77,12 +82,39 @@
 	let meshError = $state('');
 	let syncing = $state(false);
 
-	// Filter mesh messages for the selected community
-	let communityMeshTickets = $derived(
-		$meshMessages.filter(
-			(m) => m.type === 'emergency_ticket' && m.community_id === selectedCommunityId
-		)
-	);
+	const URGENCY_ORDER = ['critical', 'high', 'medium', 'low'];
+
+	// Mesh tickets of the selected community that the server list doesn't show
+	// yet, most urgent first and newest first within the same urgency
+	let communityMeshTickets = $derived.by(() => {
+		const listed = new Set(tickets.map((ticket) => ticket.client_id).filter(Boolean));
+		const rank = (m: NGMeshMessage) => URGENCY_ORDER.indexOf(String(m.data.urgency ?? 'medium'));
+		return $meshMessages
+			.filter((m) => m.type === 'emergency_ticket' && m.community_id === selectedCommunityId)
+			.filter((m) => !listed.has(String(m.data.client_id)))
+			.sort((a, b) => rank(a) - rank(b) || b.ts - a.ts);
+	});
+
+	// Tickets leave the mesh queue once they are on the server: show them in its list
+	let queuedMeshTickets = 0;
+	$effect(() => {
+		const count = $meshMessages.filter((m) => m.type === 'emergency_ticket').length;
+		const synced = count < queuedMeshTickets;
+		queuedMeshTickets = count;
+		if (synced && $isOnline) untrack(loadTickets);
+	});
+
+	// Loading failed while offline: try again once there is a connection
+	$effect(() => {
+		if ($isOnline) untrack(() => { if (error) loadTickets(); });
+	});
+
+	// Keeps "3 min ago" true while the page stays open
+	let now = $state(Date.now());
+	$effect(() => {
+		const timer = setInterval(() => (now = Date.now()), 30_000);
+		return () => clearInterval(timer);
+	});
 
 	async function handleMeshConnect() {
 		meshConnecting = true;
@@ -90,6 +122,8 @@
 		try {
 			await connectToMesh();
 		} catch (e) {
+			// The user closed the device picker
+			if (e instanceof DOMException && e.name === 'NotFoundError') return;
 			meshError = e instanceof Error ? e.message : $t('mesh.connect_failed');
 		} finally {
 			meshConnecting = false;
@@ -98,45 +132,6 @@
 
 	async function handleMeshDisconnect() {
 		disconnectFromMesh();
-	}
-
-	async function createTicketViaMesh() {
-		if (!selectedCommunityId || !newTicketTitle.trim()) return;
-		creatingTicket = true;
-		error = '';
-		// One ID for both copies: the mesh broadcast (synced by whoever relays it)
-		// and the queued REST create resolve to the same ticket on the server
-		const clientId = newClientId();
-		try {
-			await broadcastEmergencyTicket(
-				selectedCommunityId,
-				$user?.display_name ?? 'Unknown',
-				{
-					title: newTicketTitle,
-					description: newTicketDesc,
-					ticket_type: newTicketType as 'request' | 'offer' | 'emergency_ping',
-					urgency: newTicketUrgency as 'low' | 'medium' | 'high' | 'critical',
-					client_id: clientId
-				}
-			);
-			// Also send (or queue, while offline) the REST create
-			await sendOrQueueTicket({
-				ticket_type: newTicketType,
-				title: newTicketTitle,
-				description: newTicketDesc,
-				urgency: newTicketUrgency,
-				client_id: clientId
-			});
-			showNewTicketForm = false;
-			newTicketTitle = '';
-			newTicketDesc = '';
-			newTicketType = 'request';
-			newTicketUrgency = 'medium';
-		} catch (e) {
-			error = e instanceof Error ? e.message : $t('mesh.broadcast_failed');
-		} finally {
-			creatingTicket = false;
-		}
 	}
 
 	/**
@@ -184,8 +179,6 @@
 			syncing = false;
 		}
 	}
-
-	const URGENCY_ORDER = ['critical', 'high', 'medium', 'low'];
 
 	function ticketTypeLabel(type: string): string {
 		const key = type === 'emergency_ping' ? 'ping' : type;
@@ -246,14 +239,13 @@
 		if (!selectedCommunityId) return;
 		loading = true;
 		error = '';
-		tickets = [];
 		myRole = 'member';
 		try {
 			// Use the member-accessible tickets endpoint in the server's triage order
 			// (urgency, age and the overdue escalation), with the maximum page size so
 			// older critical tickets are not cut off during a crisis.
 			const data = await api<{ items: Ticket[]; total: number }>(
-				`/communities/${selectedCommunityId}/tickets?limit=100&sort=priority_desc`,
+				ticketListPath(selectedCommunityId),
 				{ auth: true }
 			);
 			tickets = data.items ?? [];
@@ -269,6 +261,18 @@
 				myRole = 'member';
 			}
 
+			// Without a connection, crisis votes go over the mesh. Have the service
+			// worker keep what the community page needs to open and show the vote
+			if ($meshAvailable && $isOnline) {
+				for (const path of [
+					`/communities/${selectedCommunityId}`,
+					`/communities/${selectedCommunityId}/crisis/status`,
+					`/resources?community_id=${selectedCommunityId}`
+				]) {
+					api(path).catch(() => {});
+				}
+			}
+
 			const selectedCommunity = communities.find(c => c.id === selectedCommunityId);
 			selectedCommunityMode = selectedCommunity ? effectiveMode(selectedCommunity) : 'blue';
 		} catch {
@@ -279,6 +283,7 @@
 	}
 
 	async function onCommunityChange() {
+		tickets = [];
 		await loadTickets();
 	}
 
@@ -289,7 +294,8 @@
 			});
 			await loadTickets();
 		} catch (e) {
-			error = e instanceof Error ? e.message : $t('crisis.detail.update_failed');
+			// A TypeError is fetch without a connection ("Failed to fetch")
+			error = e instanceof Error && !(e instanceof TypeError) ? e.message : $t('crisis.detail.update_failed');
 		}
 	}
 
@@ -297,15 +303,17 @@
 		if (!selectedCommunityId || !newTicketTitle.trim()) return;
 		creatingTicket = true;
 		error = '';
+		const ticket = {
+			ticket_type: newTicketType as 'request' | 'offer' | 'emergency_ping',
+			title: newTicketTitle,
+			description: newTicketDesc,
+			urgency: newTicketUrgency as 'low' | 'medium' | 'high' | 'critical',
+			// Replays of a queued create return the same ticket, and so does the
+			// mesh copy synced by whoever received it
+			client_id: newClientId()
+		};
 		try {
-			const sent = await sendOrQueueTicket({
-				ticket_type: newTicketType,
-				title: newTicketTitle,
-				description: newTicketDesc,
-				urgency: newTicketUrgency,
-				// Replays of a queued create return the same ticket
-				client_id: newClientId()
-			});
+			const sent = await sendOrQueueTicket(ticket);
 			showNewTicketForm = false;
 			newTicketTitle = '';
 			newTicketDesc = '';
@@ -313,6 +321,8 @@
 			newTicketUrgency = 'medium';
 			if (sent && get(isOnline)) {
 				await loadTickets();
+			} else if (!sent && $meshAvailable) {
+				await broadcastEmergencyTicket(selectedCommunityId, $user?.display_name ?? 'Unknown', ticket);
 			}
 		} catch (e) {
 			error = e instanceof Error ? e.message : $t('crisis.create_failed');
@@ -348,7 +358,7 @@
 	/** Short relative time ("3 min ago") in the current UI language. */
 	function timeAgo(iso: string | number): string {
 		const then = typeof iso === 'number' ? iso : new Date(iso).getTime();
-		const mins = Math.round((Date.now() - then) / 60000);
+		const mins = Math.round((now - then) / 60000);
 		const rtf = new Intl.RelativeTimeFormat($locale ?? 'en', { numeric: 'auto', style: 'short' });
 		if (Math.abs(mins) < 60) return rtf.format(-mins, 'minute');
 		const hours = Math.round(mins / 60);
@@ -451,7 +461,7 @@
 						<button class="btn btn-ghost btn-sm" class:is-loading={meshConnecting} onclick={handleMeshConnect} disabled={meshConnecting}>
 							{meshConnecting ? $t('mesh.connecting') : $t('mesh.connect')}
 						</button>
-					{:else if $meshStatus === 'connected'}
+					{:else if $meshActive}
 						<button class="btn btn-ghost btn-sm" onclick={handleMeshDisconnect}>{$t('mesh.disconnect')}</button>
 					{/if}
 					{#if $isOnline && $meshMessages.length > 0}
@@ -467,7 +477,7 @@
 			</div>
 		{/if}
 
-		{#if ticketQueued && !showNewTicketForm}
+		{#if ticketQueued && !showNewTicketForm && !$meshAvailable}
 			<p class="alert alert-info" role="status">{$t('offline.queued_confirmation')}</p>
 		{/if}
 
@@ -503,16 +513,13 @@
 					<span>{$t('crisis.form_description')}</span>
 					<textarea bind:value={newTicketDesc} rows="3" placeholder={$t('crisis.description_placeholder')} maxlength="5000"></textarea>
 				</label>
+				{#if $meshAvailable && !$isOnline}
+					<p class="mesh-notice">{$t('mesh.public_notice')}</p>
+				{/if}
 				<div class="form-actions">
-					{#if $meshEnabled && !$isOnline && $meshStatus === 'connected'}
-						<button class="btn btn-primary" class:is-loading={creatingTicket} onclick={createTicketViaMesh} disabled={creatingTicket || !newTicketTitle.trim()}>
-							{creatingTicket ? $t('mesh.syncing') : $t('mesh.broadcast_ticket')}
-						</button>
-					{:else}
-						<button class="btn btn-primary" class:is-loading={creatingTicket} onclick={createTicket} disabled={creatingTicket || !newTicketTitle.trim()}>
-							{creatingTicket ? $t('crisis.creating_ticket') : $t('crisis.create_ticket')}
-						</button>
-					{/if}
+					<button class="btn btn-primary" class:is-loading={creatingTicket} onclick={createTicket} disabled={creatingTicket || !newTicketTitle.trim()}>
+						{creatingTicket ? $t('crisis.creating_ticket') : $meshActive && !$isOnline ? $t('mesh.broadcast_ticket') : $t('crisis.create_ticket')}
+					</button>
 					<button class="btn btn-ghost" onclick={() => (showNewTicketForm = false)}>{$t('common.cancel')}</button>
 				</div>
 			</div>
@@ -528,7 +535,7 @@
 							<span class="lvl lvl-{kind}">{levelLabel(String(msg.data.ticket_type ?? 'request'), String(msg.data.urgency ?? 'medium'))}</span>
 							<span class="tk-main">
 								<strong>{msg.data.title ?? $t('crisis.untitled')}</strong>
-								<span class="tk-meta">{ticketTypeLabel(String(msg.data.ticket_type ?? 'request'))} · {$t('crisis.by_author', { values: { author: msg.sender_name } })} · {$t('mesh.badge')}</span>
+								<span class="tk-meta">{ticketTypeLabel(String(msg.data.ticket_type ?? 'request'))} · {$t('crisis.by_author', { values: { author: msg.sender_name } })} · {$t('mesh.badge')}{#if $meshAckStatus.has(msg.id)} · {$t($meshAckStatus.get(msg.id) === 'acked' ? 'mesh.delivered' : 'mesh.waiting')}{/if}</span>
 								{#if msg.data.description}<span class="tk-desc">{msg.data.description}</span>{/if}
 							</span>
 							<time>{timeAgo(msg.ts)}</time>
@@ -579,7 +586,8 @@
 
 			{#if error}
 				<div class="alert alert-error">{error}</div>
-			{:else if loading}
+			{/if}
+			{#if loading && tickets.length === 0}
 				<div class="skeleton-stack" role="status" aria-busy="true">
 					<span class="sr-only">{$t('crisis.loading_tickets')}</span>
 					{#each [1, 2, 3] as n (n)}
@@ -587,10 +595,13 @@
 					{/each}
 				</div>
 			{:else if filtered.length === 0}
-				<div class="empty-state">
-					<span class="empty-icon"><Icon name="inbox" size={26} /></span>
-					<p>{tickets.length === 0 ? $t('crisis.no_tickets_yet') : $t('crisis.no_tickets')}</p>
-				</div>
+				<!-- "No tickets yet" would be wrong after an error or below mesh tickets -->
+				{#if !error && !($meshEnabled && communityMeshTickets.length > 0)}
+					<div class="empty-state">
+						<span class="empty-icon"><Icon name="inbox" size={26} /></span>
+						<p>{tickets.length === 0 ? $t('crisis.no_tickets_yet') : $t('crisis.no_tickets')}</p>
+					</div>
+				{/if}
 			{:else}
 				<div class="tk-panel">
 					{#each filtered as ticket (ticket.id)}
@@ -762,6 +773,12 @@
 		flex-wrap: wrap;
 		gap: 0.25rem;
 		margin-inline-start: auto;
+	}
+
+	.mesh-notice {
+		margin: 0;
+		color: var(--color-text-muted);
+		font-size: 0.85rem;
 	}
 
 	.mesh-error {

@@ -1,5 +1,6 @@
 """Red Sky reliability: mesh fan-out, triage paging, tickets surviving a merge."""
 
+import datetime
 import time
 import uuid
 
@@ -70,6 +71,34 @@ def test_mesh_ticket_matching_rest_ticket_does_not_notify_twice(client, auth_hea
     res = client.post("/mesh/sync", json={"messages": [msg]}, headers=auth_headers)
     assert res.json()["duplicates"] == 1
     assert calls == []
+
+
+def test_mesh_ticket_keeps_the_time_it_was_written(client, auth_headers, community_id):
+    """Hours can pass between writing a ticket and somebody uploading it."""
+
+    def age_in_minutes(title):
+        items = client.get(f"/communities/{community_id}/tickets", headers=auth_headers).json()["items"]
+        created = next(t["created_at"] for t in items if t["title"] == title)
+        return (time.time() - datetime.datetime.fromisoformat(created).timestamp()) / 60
+
+    client_id = uuid.uuid4().hex
+    client.post(
+        f"/communities/{community_id}/tickets",
+        json={"ticket_type": "request", "title": "Queued", "client_id": client_id},
+        headers=auth_headers,
+    )
+    relayed = _mesh_msg("emergency_ticket", community_id, {"title": "Relayed"})
+    queued = _mesh_msg("emergency_ticket", community_id, {"title": "Queued", "client_id": client_id})
+    ahead = _mesh_msg("emergency_ticket", community_id, {"title": "Fast clock"})
+    relayed["ts"] -= 3 * 3600 * 1000
+    queued["ts"] -= 2 * 3600 * 1000
+    ahead["ts"] += 60 * 1000
+    res = client.post("/mesh/sync", json={"messages": [relayed, queued, ahead]}, headers=auth_headers)
+    assert res.json()["errors"] == 0
+
+    assert 179 < age_in_minutes("Relayed") < 182
+    assert 119 < age_in_minutes("Queued") < 122
+    assert 0 <= age_in_minutes("Fast clock") < 1
 
 
 def test_failed_mesh_message_does_not_notify(client, auth_headers, community_id, monkeypatch):
